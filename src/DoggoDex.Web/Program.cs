@@ -13,6 +13,10 @@ builder.Services.AddRazorComponents()
 // DoggoDex.Shared DTOs. Registration lives in Api/ApiServiceCollectionExtensions.cs.
 builder.Services.AddDoggoDexApi(builder.Configuration);
 
+// A profile slug that does not exist answers 404 instead of 200 with a "not found" body, which
+// needs the HttpResponse from a statically rendered page (Components/Pages/Profile.razor).
+builder.Services.AddHttpContextAccessor();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

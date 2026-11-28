@@ -1,0 +1,41 @@
+@using DoggoDex.Shared.Search
+
+@* One search hit. The whole card is the link, and it points at the canonical /p/{slug} route so a
+   legacy shareable id in the query still lands on the current URL after the redirect-free lookup. *@
+<a href="@ProfileHref"
+   class="group flex gap-4 rounded-xl border-2 border-gray-300 bg-white p-4 hover:border-brand-600">
+    @if (!string.IsNullOrWhiteSpace(Result.PhotoUrl))
+    {
+        <img src="@Result.PhotoUrl" alt="" loading="lazy" width="64" height="64"
+             class="h-16 w-16 shrink-0 rounded-lg object-cover" />
+    }
+    else
+    {
+        <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xl font-bold text-brand-700"
+              aria-hidden="true">@Initial</span>
+    }
+
+    <div class="min-w-0">
+        <p class="font-bold text-gray-900 group-hover:underline">@Result.Name</p>
+        <p class="text-sm text-gray-600">@Subtitle</p>
+        <div class="mt-1">
+            <StarRating Value="Result.AverageRating" Count="Result.ReviewCount" />
+        </div>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public SearchResultItem Result { get; set; } = default!;
+
+    private string ProfileHref => $"/p/{Uri.EscapeDataString(Result.Slug)}";
+
+    private string Initial => string.IsNullOrEmpty(Result.Name) ? "?" : Result.Name[..1].ToUpperInvariant();
+
+    private string Subtitle => IsDog
+        ? string.Join(" · ", new[] { "Dog", Result.Breed, OwnerLabel }.Where(part => !string.IsNullOrWhiteSpace(part)))
+        : "Owner";
+
+    private string OwnerLabel => string.IsNullOrWhiteSpace(Result.OwnerName) ? "" : $"Owner: {Result.OwnerName}";
+
+    private bool IsDog => string.Equals(Result.Type, "Dog", StringComparison.OrdinalIgnoreCase);
+}
