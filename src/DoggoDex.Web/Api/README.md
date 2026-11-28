@@ -37,13 +37,17 @@ dotnet run --project src/DoggoDex.Api          # listens on the port in its laun
 Api__UseMocks=false Api__BaseUrl=http://localhost:5000/ dotnet run --project src/DoggoDex.Web
 ```
 
-Until sign-in exists, requests from `HttpProfileApi` go out anonymous and the API answers `401`, which
-is expected — see the `TODO(auth)` in `HttpProfileApi.SearchAsync`.
+Until sign-in exists, requests from `HttpProfileApi` go out anonymous and the API answers `401`. That is
+not treated as a failure: a `401` raises `SignInRequiredException` (a `403` does not — a token was sent
+but the role is wrong, which signing in cannot fix), and `/search` and `/p/{slug}` render
+"Sign in to continue" with a link to `/login` instead of the retry card. Return a token from a
+`DelegatingHandler` in `ApiServiceCollectionExtensions` and that branch simply stops happening.
 
 ## Files
 
 - `IProfileApi.cs` — `SearchAsync(q, type, page, pageSize)` and `GetProfileAsync(slug)`. `null` from
-  `GetProfileAsync` is the API's 404.
+  `GetProfileAsync` is the API's 404; a 401 is `SignInRequiredException`.
+- `SignInRequiredException.cs` — the API said 401 and no token is available (DOG-11).
 - `MockProfileApi.cs` — in-memory implementation that copies the API's behaviour: browse mixes owners
   and dogs ordered by name then id; free text is an AND over name tokens (breed is *not* searched);
   a pasted link, slug, GUID or legacy shareable id is classified into `matchType` `Slug` / `Id`

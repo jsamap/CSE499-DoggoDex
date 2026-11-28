@@ -8,6 +8,11 @@ namespace DoggoDex.Web.Api;
 /// real client are interchangeable: <c>GET /api/search</c> and <c>GET /api/profiles/{slug}</c>.
 /// Both require a bearer token (any role) on the real API.
 /// </summary>
+/// <remarks>
+/// A <c>401</c> surfaces as <see cref="SignInRequiredException"/> rather than a plain HTTP failure, so
+/// pages can answer with a sign-in prompt instead of a retry card while the web app has no token (the
+/// mock never throws it). Everything else stays an <see cref="HttpRequestException"/>.
+/// </remarks>
 public interface IProfileApi
 {
     /// <param name="q">Free text, profile slug, pasted link or profile id. Empty = browse mode.</param>
