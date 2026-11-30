@@ -1,10 +1,19 @@
 using DoggoDex.Web.Components;
+using DoggoDex.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
+    ?? throw new InvalidOperationException("Missing ApiBaseUrl configuration.");
+
+builder.Services.AddHttpClient<DoggoDexApiClient>(client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl.TrimEnd('/') + "/");
+});
 
 var app = builder.Build();
 
