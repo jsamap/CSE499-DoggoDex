@@ -1,0 +1,28 @@
+@* One metric as a bar: label, 0-5 bar and value. The scale always comes from RatingMetrics.Max. *@
+<div class="flex items-center gap-3">
+    <span class="w-40 shrink-0 text-sm text-gray-700">@Label</span>
+    <div class="h-2 flex-1 overflow-hidden rounded-full bg-gray-200" role="img" aria-label="@AriaLabel">
+        <div class="h-2 rounded-full bg-brand-600" style="@WidthStyle"></div>
+    </div>
+    <span class="w-9 shrink-0 text-right text-sm font-semibold @(Value is null ? "text-gray-400" : "text-gray-900")">@Display</span>
+</div>
+
+@code {
+    /// <summary>Metric name, straight from <see cref="RatingMetrics.All"/>.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>Average out of <see cref="RatingMetrics.Max"/>; null when there is nothing to average.</summary>
+    [Parameter] public double? Value { get; set; }
+
+    // An inline width keeps the bar out of Tailwind's safelist: arbitrary classes built at runtime
+    // would never be generated at build time.
+    private string WidthStyle => $"width:{Percent:0.#}%";
+
+    private double Percent => Value is null ? 0 : Math.Clamp(Value.Value / RatingMetrics.Max * 100, 0, 100);
+
+    private string Display => Value?.ToString("0.0") ?? "—";
+
+    private string AriaLabel => Value is null
+        ? $"{Label}: no ratings yet"
+        : $"{Label}: {Display} out of {RatingMetrics.Max}";
+}
