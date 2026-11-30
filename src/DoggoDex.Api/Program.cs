@@ -2,6 +2,7 @@ using DoggoDex.Api.Auth;
 using DoggoDex.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using DoggoDex.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,8 @@ builder.Services.AddDbContext<AppDbContext>(o => o
 builder.Services.AddDoggoDexAuth(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddControllers();
+
+builder.Services.AddScoped<RatingAggregationService>();
 
 // --- ADD SWAGGER SERVICES ---
 builder.Services.AddEndpointsApiExplorer();
