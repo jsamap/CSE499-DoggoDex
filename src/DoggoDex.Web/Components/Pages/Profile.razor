@@ -6,7 +6,7 @@
 @inject IHttpContextAccessor HttpContextAccessor
 
 @* DOG-25. One profile by slug (a legacy shareable id also resolves). The reviews below are the
-   DOG-22 section; the "write a review" call to action arrives with DOG-21. *@
+   DOG-22 section; the "write a review" call to action and form are DOG-21. *@
 <PageTitle>@(profile?.Name ?? "Profile") · DoggoDex</PageTitle>
 
 @if (loading)
@@ -67,6 +67,12 @@ else if (profile is not null)
 
                 <div class="mt-2">
                     <StarRating Value="profile.AverageRating" Count="profile.ReviewCount" />
+                </div>
+
+                @* DOG-21. An in-page anchor, not a click handler: the form sits in the review section
+                   below, so this works with no circuit and can also be linked to directly. *@
+                <div class="mt-4">
+                    <AppLink Href="#write-review">Write a review</AppLink>
                 </div>
             </div>
         </header>

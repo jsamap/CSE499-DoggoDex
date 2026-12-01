@@ -2,14 +2,15 @@
 @inject IReviewApi ReviewApi
 @inject NavigationManager Navigation
 
-@* The review list for one profile: aggregate at the top, then a page of reviews, then a pager.
-   Hosted by the profile page, which passes the aggregates it already has from ProfileLookupResponse.
-   Reviewer types are never entered by the user — the API decides them from the signed-in role.
+@* The review list for one profile: aggregate at the top, then a page of reviews, then a pager, then the
+   write-a-review form (DOG-21). Hosted by the profile page, which passes the aggregates it already has
+   from ProfileLookupResponse. Reviewer types are never entered by the user — the API decides them from
+   the signed-in role.
 
    Paging is URL-driven (?page=N) instead of a click handler: the site renders statically, so @onclick
    never fires, and a page link is bookmarkable and crawlable. Each link re-renders the host page,
    which reloads this section. *@
-<section class="mt-10" aria-labelledby="reviews-heading">
+<section id="reviews" class="mt-10" aria-labelledby="reviews-heading">
     <h2 id="reviews-heading" class="text-2xl font-bold">Reviews</h2>
 
     @if (loading)
@@ -68,6 +69,8 @@
             }
         </Card>
     }
+
+    <ReviewForm Slug="@Slug" />
 </section>
 
 @code {

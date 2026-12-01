@@ -4,19 +4,26 @@ namespace DoggoDex.Web.Reviews;
 
 /// <summary>
 /// One scored dimension of a review. <see cref="Key"/> is the JSON property name, <see cref="Score"/>
-/// reads it off a review so a DTO rename breaks the build instead of silently showing a blank bar.
+/// reads it off a review so a DTO rename breaks the build instead of silently showing a blank bar, and
+/// <see cref="Read"/>/<see cref="Write"/> do the same for the submission form's request body.
 /// </summary>
-public sealed record RatingMetric(string Key, string Label, string Hint, Func<ReviewResponse, int> Score);
+public sealed record RatingMetric(
+    string Key,
+    string Label,
+    string Hint,
+    Func<ReviewResponse, int> Score,
+    Func<CreateReviewRequest, int> Read,
+    Action<CreateReviewRequest, int> Write);
 
 /// <summary>
-/// THE definition of the rating metrics: count, order, names, hints and which score each one reads.
-/// The review form, the per-metric averages and every card iterate this list, so adding, renaming,
-/// reordering or dropping a metric is a one-file change — nothing else hard-codes five.
+/// THE definition of the rating metrics: count, order, names, hints and which score each one reads or
+/// writes. The review form, the per-metric averages and every card iterate this list, so adding,
+/// renaming, reordering or dropping a metric is a one-file change — nothing else hard-codes five.
 /// </summary>
 /// <remarks>
 /// The metric set is being confirmed with Jared. If a metric is dropped from the API contract, delete
-/// its entry here and its property in <see cref="ReviewResponse"/>; if one is added, add it in the same
-/// two places. Labels are display text only — the API never sees them.
+/// its entry here and its property in <see cref="ReviewResponse"/>/<see cref="CreateReviewRequest"/>; if
+/// one is added, add it in the same places. Labels are display text only — the API never sees them.
 /// </remarks>
 public static class RatingMetrics
 {
@@ -26,15 +33,25 @@ public static class RatingMetrics
     public static IReadOnlyList<RatingMetric> All { get; } =
     [
         new("leashManners", "Leash manners", "Walks calmly on a lead and does not pull.",
-            review => review.LeashManners),
+            review => review.LeashManners,
+            request => request.LeashManners,
+            (request, score) => request.LeashManners = score),
         new("noiseControl", "Noise control", "Barking, whining and howling around people or other dogs.",
-            review => review.NoiseControl),
+            review => review.NoiseControl,
+            request => request.NoiseControl,
+            (request, score) => request.NoiseControl = score),
         new("socialReactivity", "Social reactivity", "Behaviour around other dogs, strangers and busy places.",
-            review => review.SocialReactivity),
+            review => review.SocialReactivity,
+            request => request.SocialReactivity,
+            (request, score) => request.SocialReactivity = score),
         new("ownerAttentiveness", "Owner attentiveness", "The owner watches, corrects and cleans up after the dog.",
-            review => review.OwnerAttentiveness),
+            review => review.OwnerAttentiveness,
+            request => request.OwnerAttentiveness,
+            (request, score) => request.OwnerAttentiveness = score),
         new("cleanliness", "Cleanliness", "Mess, shedding and hygiene during the visit.",
-            review => review.Cleanliness)
+            review => review.Cleanliness,
+            request => request.Cleanliness,
+            (request, score) => request.Cleanliness = score)
     ];
 
     /// <summary>Number of metrics — always <see cref="All"/>.Count, never a literal.</summary>
