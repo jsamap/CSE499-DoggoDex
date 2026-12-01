@@ -1,6 +1,6 @@
 @* A link styled exactly like <AppButton>, for static-rendered pages where @onclick never fires.
    Paging and "reload" actions have to be real navigations, so they work without a circuit. *@
-<a href="@Href" class="@Classes" aria-disabled="@(Disabled ? "true" : null)" tabindex="@(Disabled ? -1 : null)">
+<a href="@Href" class="@Classes" aria-current="@AriaCurrent" aria-disabled="@(Disabled ? "true" : null)" tabindex="@(Disabled ? -1 : null)">
     @ChildContent
 </a>
 
@@ -9,6 +9,9 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public string Variant { get; set; } = "primary"; // primary | secondary
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>"page" for the active entry of a set of links; null renders nothing.</summary>
+    [Parameter] public string? AriaCurrent { get; set; }
 
     // Mirrors AppButton.Classes, plus the "looks disabled and cannot be activated" state an anchor
     // needs (a disabled <a> would still navigate).

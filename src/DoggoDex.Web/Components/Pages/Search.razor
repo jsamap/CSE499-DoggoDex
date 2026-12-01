@@ -1,0 +1,195 @@
+@page "/search"
+@using DoggoDex.Shared.Search
+@using DoggoDex.Web.Routing
+@inject IProfileApi ProfileApi
+@inject NavigationManager Navigation
+
+@* DOG-25. Everything here is URL-driven (GET form, filter and page links) because the site renders
+   statically: there is no circuit to raise click events on, and every result state stays shareable. *@
+<PageTitle>@(string.IsNullOrEmpty(query) ? "Search" : $"{query} · Search") · DoggoDex</PageTitle>
+
+<h1 class="text-3xl font-extrabold text-gray-900">Search</h1>
+<p class="mt-1 text-gray-700">Find dogs and owners by name, slug, pasted link or profile id.</p>
+
+<form method="get" action="/search" class="mt-6 flex flex-wrap items-end gap-2">
+    <div class="min-w-64 flex-1">
+        <label for="q" class="block text-sm font-semibold text-gray-700">Search profiles</label>
+        <input id="q" name="q" type="search" value="@query" autocomplete="off"
+               class="mt-1 min-h-11 w-full rounded-lg border-2 border-gray-300 px-4" />
+    </div>
+
+    @* Submitting the form must not drop the chosen filter. *@
+    @if (type != ProfileTypeFilter.All)
+    {
+        <input type="hidden" name="type" value="@FilterValue" />
+    }
+
+    <AppButton Type="submit">Search</AppButton>
+</form>
+
+<nav class="mt-4 flex flex-wrap gap-2" aria-label="Filter by profile type">
+    @foreach (var option in TypeOptions)
+    {
+        var current = option.Type == type;
+
+        <AppLink Href="@TypeLink(option.Type)" Variant="@(current ? "primary" : "secondary")"
+                 AriaCurrent="@(current ? "page" : null)">@option.Label</AppLink>
+    }
+</nav>
+
+@if (loading)
+{
+    <p class="mt-6 text-gray-600">Searching…</p>
+}
+else if (signInRequired)
+{
+    @* Not a failure and not retryable: the API answered 401 because there is no token yet (DOG-11).
+       A retry would simply 401 again, so offer the only move that can help. *@
+    <Card Class="mt-6">
+        <p class="font-semibold text-gray-900">Sign in to continue</p>
+        <p class="mt-1 text-sm text-gray-600">Searching profiles needs a DoggoDex account.</p>
+        <div class="mt-4">
+            <AppLink Href="/login">Sign in</AppLink>
+        </div>
+    </Card>
+}
+else if (errorMessage is not null)
+{
+    <Card Class="mt-6">
+        <p class="font-semibold text-gray-900">We couldn't run that search.</p>
+        <p class="mt-1 text-sm text-gray-600">@errorMessage</p>
+        <div class="mt-4">
+            <AppLink Href="@(PageUrl.Current(Navigation.Uri))" Variant="secondary">Try again</AppLink>
+        </div>
+    </Card>
+}
+else if (result is not null && result.Items.Count == 0 && result.TotalCount > 0)
+{
+    <Card Class="mt-6">
+        <p class="text-gray-700">There are no results on this page.</p>
+        <div class="mt-4">
+            <AppLink Href="@(PageUrl.SetPage(Navigation.Uri, 1))" Variant="secondary">Back to the first page</AppLink>
+        </div>
+    </Card>
+}
+else if (result is not null && result.Items.Count == 0)
+{
+    <Card Class="mt-6">
+        <p class="text-gray-700">@EmptyMessage</p>
+    </Card>
+}
+else if (result is not null)
+{
+    <p class="mt-6 text-sm text-gray-600">@Summary</p>
+
+    <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach (var item in result.Items)
+        {
+            <SearchResultCard Result="item" />
+        }
+    </div>
+
+    @if (result.TotalPages > 1)
+    {
+        <nav class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t-2 border-gray-200 pt-4"
+             aria-label="Search result pages">
+            <p class="text-sm text-gray-600">Page @(result.Page) of @result.TotalPages</p>
+            <div class="flex gap-2">
+                <AppLink Href="@(PageUrl.SetPage(Navigation.Uri, result.Page - 1))" Variant="secondary"
+                         Disabled="@(!result.HasPreviousPage)">Previous</AppLink>
+                <AppLink Href="@(PageUrl.SetPage(Navigation.Uri, result.Page + 1))"
+                         Disabled="@(!result.HasNextPage)">Next</AppLink>
+            </div>
+        </nav>
+    }
+}
+
+@code {
+    private const int PageSize = 12;
+
+    private static readonly (ProfileTypeFilter Type, string Label)[] TypeOptions =
+    [
+        (ProfileTypeFilter.All, "Everyone"),
+        (ProfileTypeFilter.Owners, "Owners"),
+        (ProfileTypeFilter.Dogs, "Dogs")
+    ];
+
+    private SearchResponse? result;
+    private string query = "";
+    private ProfileTypeFilter type = ProfileTypeFilter.All;
+    private bool loading;
+    private bool signInRequired;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        query = PageUrl.Value(Navigation.Uri, "q") ?? "";
+        type = ParseType(PageUrl.Value(Navigation.Uri, "type"));
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        signInRequired = false;
+        errorMessage = null;
+
+        try
+        {
+            result = await ProfileApi.SearchAsync(query, type, PageUrl.PageOf(Navigation.Uri), PageSize);
+        }
+        catch (SignInRequiredException)
+        {
+            // The real API's 401 — a sign-in prompt, not a retry.
+            signInRequired = true;
+            result = null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            errorMessage = exception is TaskCanceledException
+                ? "The search service took too long to answer."
+                : "The search service is unreachable right now.";
+            result = null;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    // Same tokens the real client puts on the wire (HttpProfileApi sends the type lower-case).
+    private string FilterValue => QueryValue(type);
+
+    private static string QueryValue(ProfileTypeFilter option) => option switch
+    {
+        ProfileTypeFilter.Owners => "owners",
+        ProfileTypeFilter.Dogs => "dogs",
+        _ => ""
+    };
+
+    private static ProfileTypeFilter ParseType(string? value) => value?.ToLowerInvariant() switch
+    {
+        "owners" or "owner" => ProfileTypeFilter.Owners,
+        "dogs" or "dog" => ProfileTypeFilter.Dogs,
+        _ => ProfileTypeFilter.All
+    };
+
+    // Changing the filter starts again at page 1, or the next page could be past the end.
+    private string TypeLink(ProfileTypeFilter option) =>
+        PageUrl.Set(PageUrl.Set(Navigation.Uri, "type", QueryValue(option)), "page", null);
+
+    private string Summary => result!.MatchType switch
+    {
+        "Slug" => $"Matched a profile link · {Count}",
+        "Id" => $"Matched a profile id · {Count}",
+        "Browse" => $"Browsing all profiles · {Count}",
+        _ => $"Matches for “{result.Query}” · {Count}"
+    };
+
+    private string Count => result!.TotalCount == 1 ? "1 profile" : $"{result.TotalCount} profiles";
+
+    private string EmptyMessage => result!.MatchType == "Browse"
+        ? "No profiles to show yet."
+        : $"No profiles match “{result.Query}”.";
+}

@@ -1,16 +1,16 @@
-@using System.Globalization
-@using Microsoft.AspNetCore.WebUtilities
+@using DoggoDex.Web.Routing
 @inject IReviewApi ReviewApi
 @inject NavigationManager Navigation
 
-@* The review list for one profile: aggregate at the top, then a page of reviews, then a pager.
-   Hosted by the profile page, which passes the aggregates it already has from ProfileLookupResponse.
-   Reviewer types are never entered by the user — the API decides them from the signed-in role.
+@* The review list for one profile: aggregate at the top, then a page of reviews, then a pager, then the
+   write-a-review form (DOG-21). Hosted by the profile page, which passes the aggregates it already has
+   from ProfileLookupResponse. Reviewer types are never entered by the user — the API decides them from
+   the signed-in role.
 
    Paging is URL-driven (?page=N) instead of a click handler: the site renders statically, so @onclick
    never fires, and a page link is bookmarkable and crawlable. Each link re-renders the host page,
    which reloads this section. *@
-<section class="mt-10" aria-labelledby="reviews-heading">
+<section id="reviews" class="mt-10" aria-labelledby="reviews-heading">
     <h2 id="reviews-heading" class="text-2xl font-bold">Reviews</h2>
 
     @if (loading)
@@ -23,7 +23,7 @@
             <p class="font-semibold text-gray-900">We couldn't load the reviews.</p>
             <p class="mt-1 text-sm text-gray-600">@errorMessage</p>
             <div class="mt-4">
-                <AppLink Href="@(CurrentUrl)" Variant="secondary">Try again</AppLink>
+                <AppLink Href="@(PageUrl.Current(Navigation.Uri))" Variant="secondary">Try again</AppLink>
             </div>
         </Card>
     }
@@ -32,7 +32,7 @@
         <Card Class="mt-4">
             <p class="text-gray-700">There are no reviews on this page.</p>
             <div class="mt-4">
-                <AppLink Href="@(PageUrl(1))" Variant="secondary">Back to the first page</AppLink>
+                <AppLink Href="@(PageLink(1))" Variant="secondary">Back to the first page</AppLink>
             </div>
         </Card>
     }
@@ -62,13 +62,15 @@
                         Page @(page) of @totalPages · @totalCount @(totalCount == 1 ? "review" : "reviews")
                     </p>
                     <div class="flex gap-2">
-                        <AppLink Href="@(PageUrl(page - 1))" Variant="secondary" Disabled="@(page <= 1)">Previous</AppLink>
-                        <AppLink Href="@(PageUrl(page + 1))" Disabled="@(page >= totalPages)">Next</AppLink>
+                        <AppLink Href="@(PageLink(page - 1))" Variant="secondary" Disabled="@(page <= 1)">Previous</AppLink>
+                        <AppLink Href="@(PageLink(page + 1))" Disabled="@(page >= totalPages)">Next</AppLink>
                     </div>
                 </nav>
             }
         </Card>
     }
+
+    <ReviewForm Slug="@Slug" />
 </section>
 
 @code {
@@ -84,8 +86,6 @@
     /// <summary>Reviews per page. The API clamps to its own maximum and echoes the value back.</summary>
     [Parameter] public int PageSize { get; set; } = 5;
 
-    private const string PageParameter = "page";
-
     private IReadOnlyList<ReviewResponse> reviews = [];
     private int page = 1;
     private int totalPages;
@@ -93,11 +93,11 @@
     private bool loading;
     private string? errorMessage;
 
-    private string CurrentUrl => new Uri(Navigation.Uri).PathAndQuery;
+    private string PageLink(int target) => PageUrl.SetPage(Navigation.Uri, target);
 
     protected override async Task OnParametersSetAsync()
     {
-        page = ReadPageFromUrl();
+        page = PageUrl.PageOf(Navigation.Uri);
         await LoadAsync();
     }
 
@@ -131,33 +131,5 @@
     }
 
     // Read by hand rather than with [SupplyParameterFromQuery]: that attribute only binds on routable
-    // page components, and this is a child of the profile page. Anything unparseable means page 1.
-    private int ReadPageFromUrl()
-    {
-        var query = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
-
-        return query.TryGetValue(PageParameter, out var raw)
-            && int.TryParse(raw.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-            && parsed > 0
-                ? parsed
-                : 1;
-    }
-
-    // Page 1 keeps the bare profile URL; other query parameters (if the host ever adds any) survive.
-    private string PageUrl(int target)
-    {
-        var uri = new Uri(Navigation.Uri);
-        var query = QueryHelpers.ParseQuery(uri.Query)
-            .Where(parameter => !string.Equals(parameter.Key, PageParameter, StringComparison.OrdinalIgnoreCase))
-            .SelectMany(parameter => parameter.Value.Select(value =>
-                $"{Uri.EscapeDataString(parameter.Key)}={Uri.EscapeDataString(value ?? string.Empty)}"))
-            .ToList();
-
-        if (target > 1)
-        {
-            query.Add($"{PageParameter}={target}");
-        }
-
-        return query.Count == 0 ? uri.AbsolutePath : $"{uri.AbsolutePath}?{string.Join('&', query)}";
-    }
+    // page components, and this is a child of the profile page. PageUrl does the parsing.
 }

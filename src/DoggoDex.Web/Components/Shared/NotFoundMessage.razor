@@ -1,0 +1,21 @@
+@* The "nothing here" block, shared by the 404 page and an unknown profile slug so both read the
+   same. Renders an h1 because the layout focuses it after navigation. *@
+<Card Class="mx-auto mt-6 max-w-xl text-center">
+    <h1 class="text-2xl font-bold text-gray-900">@Title</h1>
+    <p class="mt-2 text-gray-700">@Message</p>
+
+    @if (ShowSearchLink)
+    {
+        <div class="mt-6">
+            <AppLink Href="/search">Search profiles</AppLink>
+        </div>
+    }
+</Card>
+
+@code {
+    [Parameter] public string Title { get; set; } = "Not found";
+
+    [Parameter] public string Message { get; set; } = "Sorry, the content you are looking for does not exist.";
+
+    [Parameter] public bool ShowSearchLink { get; set; } = true;
+}
