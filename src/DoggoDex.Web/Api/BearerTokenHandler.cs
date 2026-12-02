@@ -12,14 +12,17 @@ public interface IApiTokenStore
 }
 
 /// <summary>
-/// Reads <c>Api:AccessToken</c> from configuration: a development stand-in for DOG-11's login, so the
-/// real API can be exercised (profile pages and posting a review both need a JWT) before a sign-in page
-/// exists. The login flow replaces this implementation; <see cref="BearerTokenHandler"/> stays as is.
+/// Reads <c>Api:AccessToken</c> through <see cref="ApiConfiguration.AccessTokenOrNull"/>: a development
+/// stand-in for DOG-11's login, so the real API can be exercised (profile pages and posting a review both
+/// need a JWT) before a sign-in page exists. Development only — outside Development the store answers null
+/// even if the key is set, and <see cref="ApiServiceCollectionExtensions.AddDoggoDexApi"/> fails startup
+/// outright rather than letting a deployment act as whoever the token belongs to. The login flow replaces
+/// this implementation; <see cref="BearerTokenHandler"/> stays as is.
 /// </summary>
-public sealed class ConfiguredApiTokenStore(IConfiguration configuration) : IApiTokenStore
+public sealed class ConfiguredApiTokenStore(IConfiguration configuration, IHostEnvironment environment)
+    : IApiTokenStore
 {
-    public string? Token =>
-        configuration["Api:AccessToken"] is { Length: > 0 } token ? token : null;
+    public string? Token => ApiConfiguration.AccessTokenOrNull(configuration, environment);
 }
 
 /// <summary>

@@ -16,11 +16,19 @@ public static class ApiServiceCollectionExtensions
         IConfiguration configuration,
         IHostEnvironment environment)
     {
-        services.TryAddSingleton<IApiTokenStore, ConfiguredApiTokenStore>();
+        // Built from the configuration and environment this method was given, so the store answers from exactly
+        // the values every client is configured with — no ambient IConfiguration lookup that a different host
+        // could satisfy differently. TryAdd, so the sign-in flow (DOG-11) can replace the store later.
+        services.TryAddSingleton<IApiTokenStore>(new ConfiguredApiTokenStore(configuration, environment));
+
         services.AddTransient<BearerTokenHandler>();
 
         var useMocks = ApiConfiguration.UseMocks(configuration);
         var baseAddress = ApiConfiguration.ResolveBaseAddress(configuration, environment);
+
+        // Eager, so a deployment that carries the development token dies at startup with a message naming
+        // the key, instead of quietly acting as that token's user on its first request.
+        _ = ApiConfiguration.ResolveAccessToken(configuration, environment);
 
         void Configure(HttpClient client) => client.BaseAddress = baseAddress;
 

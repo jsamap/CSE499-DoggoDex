@@ -27,9 +27,14 @@ working UI with no API, no database and no login.
   instead of quietly sending traffic to localhost.
 - **`Api:AccessToken`** — an optional JWT, attached as `Authorization: Bearer <token>` by
   `BearerTokenHandler` to every outgoing request that does not already carry one. This is a **development
-  stand-in** for the sign-in flow (DOG-11) so the real API can be exercised before a login page exists. Do
-  not set it in a deployment: `ConfiguredApiTokenStore` is the only thing that reads it, and the login flow
-  will replace that one class while the handler stays untouched.
+  stand-in** for the sign-in flow (DOG-11) so the real API can be exercised before a login page exists.
+  **It is Development-only, and enforced:** `ApiConfiguration.ResolveAccessToken` runs during
+  `AddDoggoDexApi`, so a host whose environment is not `Development` and whose configuration contains the
+  key **fails at startup** with a message naming `Api:AccessToken`. As a second line of defence,
+  `ConfiguredApiTokenStore` reads through `ApiConfiguration.AccessTokenOrNull`, which answers `null` outside
+  Development — so no request can carry a configured token even if a host skipped the startup check. Never
+  set it in `render.yaml`, in a Render environment group, or in a deployment's `.env`; a deployment gets its
+  token from the sign-in flow, which replaces `ConfiguredApiTokenStore` alone.
 
 ## The review contract is main's (DOG-18..20)
 
