@@ -1,0 +1,90 @@
+using DoggoDex.Shared.Auth;
+using DoggoDex.Shared.Models;
+using DoggoDex.Web.Api;
+
+namespace DoggoDex.Web.Tests.Testing;
+
+/// <summary>
+/// An <see cref="IAuthApi"/> that answers whatever a test tells it to, and remembers what it was asked. The
+/// real client is a thin HTTP wrapper, so replacing it keeps what these tests are about — the cookie this app
+/// writes and the redirect it makes — without needing a second web server.
+/// </summary>
+internal sealed class FakeAuthApi : IAuthApi
+{
+    public List<LoginRequest> Logins { get; } = [];
+
+    public List<RegisterRequest> Registrations { get; } = [];
+
+    public AuthOutcome LoginResult { get; set; } = new(AuthStatus.InvalidCredentials);
+
+    public AuthOutcome RegisterResult { get; set; } = new(AuthStatus.InvalidCredentials);
+
+    public Task<AuthOutcome> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    {
+        Logins.Add(request);
+
+        return Task.FromResult(LoginResult);
+    }
+
+    public Task<AuthOutcome> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+    {
+        Registrations.Add(request);
+
+        return Task.FromResult(RegisterResult);
+    }
+
+    /// <summary>A successful answer carrying a token that expires at <paramref name="expiresAtUtc"/>.</summary>
+    public static AuthOutcome SignedIn(
+        DateTimeOffset expiresAtUtc,
+        UserRole role = UserRole.Owner,
+        string email = "owner@example.test") =>
+        new(AuthStatus.SignedIn, new AuthResponse
+        {
+            Token = TestJwt.WithExpiry(expiresAtUtc, Guid.NewGuid(), role.ToString(), email),
+            ExpiresAtUtc = expiresAtUtc.UtcDateTime,
+            User = new UserInfo { Id = Guid.NewGuid(), Email = email, Role = role }
+        });
+}
+
+/// <summary>
+/// Posts the forms the way a browser does: fetch the page, keep the antiforgery token (and its cookie), then
+/// submit the fields plus the handler name the framework generated for the form.
+/// </summary>
+internal static class BrowserForms
+{
+    /// <summary>Submits a component's <c>EditForm</c>, whose handler name the framework puts in the page.</summary>
+    public static async Task<HttpResponseMessage> SubmitAsync(
+        HttpClient browser,
+        string pageUrl,
+        string formName,
+        IReadOnlyDictionary<string, string> fields)
+    {
+        var html = await browser.GetStringAsync(pageUrl).ConfigureAwait(false);
+
+        var form = new Dictionary<string, string>(fields)
+        {
+            ["_handler"] = AntiforgeryField.HandlerFrom(html, formName),
+            [AntiforgeryField.Name] = AntiforgeryField.From(html)
+        };
+
+        return await browser.PostAsync(pageUrl, new FormUrlEncodedContent(form)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The antiforgery token and cookie a page hands out. Fetched from a real page with the same client, so the
+    /// token and the antiforgery cookie match — which is what makes the sign-out test meaningful.
+    /// </summary>
+    public static async Task<string> AntiforgeryTokenAsync(HttpClient browser, string pageUrl)
+    {
+        var html = await browser.GetStringAsync(pageUrl).ConfigureAwait(false);
+
+        return AntiforgeryField.From(html);
+    }
+
+    /// <summary>A plain form post with no handler: what the sign-out form at the nav sends to the endpoint.</summary>
+    public static Task<HttpResponseMessage> PostEndpointAsync(
+        HttpClient browser,
+        string endpointUrl,
+        IReadOnlyDictionary<string, string> fields) =>
+        browser.PostAsync(endpointUrl, new FormUrlEncodedContent(fields));
+}

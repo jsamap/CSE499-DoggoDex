@@ -1,11 +1,17 @@
 using DoggoDex.Web.Api;
+using DoggoDex.Web.Auth;
 using DoggoDex.Web.Components;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+// Before the API clients: HttpContextApiTokenStore reads the current user through this accessor, and it is
+// the one thing that makes a singleton token store safe to share between requests.
+builder.Services.AddHttpContextAccessor();
 
 // Data sources (profiles, search, reviews, dogs). Api:UseMocks only turns on in Development
 // (appsettings.Development.json): the fallback is false so a deployment that forgets to set it talks
@@ -14,11 +20,29 @@ builder.Services.AddRazorComponents()
 // is also the single place that resolves ApiBaseUrl and attaches the bearer token.
 builder.Services.AddDoggoDexApi(builder.Configuration, builder.Environment);
 
-// A profile slug that does not exist answers 404 instead of 200 with a "not found" body, which
-// needs the HttpResponse from a statically rendered page (Components/Pages/Profile.razor).
-builder.Services.AddHttpContextAccessor();
+// E1: cookie sign-in for the web app, holding the API's JWT inside an HttpOnly ticket (Auth/AuthCookie.cs).
+builder.Services.AddDoggoDexAuth(builder.Environment);
 
 var app = builder.Build();
+
+// First, before anything reads the scheme or the client's address: Render terminates TLS at its edge and
+// forwards X-Forwarded-Proto/For, so without this the app would believe every request arrived over plain
+// HTTP. That matters in two visible places — the redirect to https would become a redirect loop, and the auth
+// cookie's Secure flag (always on outside Development) would be dropped by the browser because the app told it
+// the connection was insecure. Render's proxy addresses are neither fixed nor published, so the known
+// networks/proxies lists are cleared: the app is only ever reachable through that proxy, and the immediate
+// peer is therefore the only hop worth trusting.
+var forwardedHeaders = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+forwardedHeaders.KnownIPNetworks.Clear();
+forwardedHeaders.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeaders);
+
+// An API 401 becomes a trip to /login?returnUrl=… (Auth/SignInRedirectMiddleware). Registered before the
+// exception handler because it catches an exception the page rendering throws.
+app.UseSignInRedirect();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -30,10 +54,22 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+// Authentication before authorization, and both before the endpoints that read the user.
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
+// POST /logout — the only endpoint of its own the web app needs in E1.
+app.MapDoggoDexAuthEndpoints();
+
 app.Run();
+
+/// <summary>
+/// The entry point, named so <c>WebApplicationFactory&lt;Program&gt;</c> can start this app in tests.
+/// </summary>
+public partial class Program;

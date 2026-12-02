@@ -41,18 +41,6 @@
 {
     <p class="mt-6 text-gray-600">Searching…</p>
 }
-else if (signInRequired)
-{
-    @* Not a failure and not retryable: the API answered 401 because there is no token yet (DOG-11).
-       A retry would simply 401 again, so offer the only move that can help. *@
-    <Card Class="mt-6">
-        <p class="font-semibold text-gray-900">Sign in to continue</p>
-        <p class="mt-1 text-sm text-gray-600">Searching profiles needs a DoggoDex account.</p>
-        <div class="mt-4">
-            <AppLink Href="/login">Sign in</AppLink>
-        </div>
-    </Card>
-}
 else if (errorMessage is not null)
 {
     <Card Class="mt-6">
@@ -118,7 +106,6 @@ else if (result is not null)
     private string query = "";
     private ProfileTypeFilter type = ProfileTypeFilter.All;
     private bool loading;
-    private bool signInRequired;
     private string? errorMessage;
 
     protected override async Task OnParametersSetAsync()
@@ -132,18 +119,14 @@ else if (result is not null)
     private async Task LoadAsync()
     {
         loading = true;
-        signInRequired = false;
         errorMessage = null;
 
         try
         {
+            // A 401 is not caught here on purpose: Auth/SignInRedirectMiddleware signs the visitor out and
+            // sends them to /login?returnUrl=…, so every page answers a missing or expired sign-in the same
+            // way and page code cannot forget to.
             result = await ProfileApi.SearchAsync(query, type, PageUrl.PageOf(Navigation.Uri), PageSize);
-        }
-        catch (SignInRequiredException)
-        {
-            // The real API's 401 — a sign-in prompt, not a retry.
-            signInRequired = true;
-            result = null;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {

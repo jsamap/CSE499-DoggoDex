@@ -1,0 +1,232 @@
+@page "/login"
+@using System.ComponentModel.DataAnnotations
+@using DoggoDex.Shared.Auth
+@inject IAuthApi AuthApi
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* E1. Signing in happens on this app's server, never in the browser: the form posts here, this page calls
+   POST /api/auth/login, and the JWT that comes back goes into an HttpOnly cookie (Auth/AuthCookie.cs). The
+   token is never rendered into the page, so no script can read it.
+
+   A plain form post rather than a click handler, for the same reason every other form on the site is one:
+   the site renders statically, so there is no circuit. Validation runs twice — the DataAnnotations below on
+   this server, then the API's own copy of the same rules — and the API's per-field messages win when it
+   objects. *@
+<PageTitle>Sign in · DoggoDex</PageTitle>
+
+<h1 class="text-3xl font-extrabold text-gray-900">Sign in</h1>
+
+@if (signedInAs is not null)
+{
+    <Card Class="mt-4">
+        <p class="font-semibold text-gray-900">You're already signed in as @signedInAs.</p>
+        <p class="mt-1 text-sm text-gray-600">Use Sign out in the menu to switch accounts.</p>
+        <div class="mt-4 flex flex-wrap gap-3">
+            <AppLink Href="/search">Browse profiles</AppLink>
+            <AppLink Href="/" Variant="secondary">Home</AppLink>
+        </div>
+    </Card>
+}
+else if (redirected)
+{
+    @* Reached only when the redirect above did not happen; the happy path is a GET of the returnUrl. *@
+    <Card Class="mt-4">
+        <p class="font-semibold text-gray-900">You're signed in.</p>
+        <div class="mt-4">
+            <AppLink Href="@returnUrl">Continue</AppLink>
+        </div>
+    </Card>
+}
+else
+{
+    @if (ReasonMessage is { Length: > 0 } reason)
+    {
+        @* Why the visitor was sent here: a page they asked for needs a sign-in, or the token they had stopped
+           being accepted. Both arrive as ?reason=… from ReturnUrl.Login. *@
+        <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">@reason</p>
+    }
+
+    <EditForm Model="@draft" OnValidSubmit="SignInAsync" FormName="sign-in" class="mt-4">
+        <Card>
+            <div class="flex flex-col gap-4">
+                <label for="email" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                    E-mail
+                    <input id="email" name="Email" type="email" value="@email" autocomplete="email"
+                           required maxlength="256"
+                           class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                </label>
+                @if (ErrorFor("Email") is { Length: > 0 } emailError)
+                {
+                    <p class="-mt-2 text-sm font-semibold text-red-700">@emailError</p>
+                }
+
+                <label for="password" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                    Password
+                    <input id="password" name="Password" type="password" autocomplete="current-password"
+                           required class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                </label>
+                @if (ErrorFor("Password") is { Length: > 0 } passwordError)
+                {
+                    <p class="-mt-2 text-sm font-semibold text-red-700">@passwordError</p>
+                }
+            </div>
+
+            @if (outcome is { IsSuccess: false })
+            {
+                <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                    @outcome.Summary
+                </p>
+            }
+
+            <div class="mt-6 flex flex-wrap items-center gap-4">
+                <AppButton Type="submit">Sign in</AppButton>
+                <p class="text-sm text-gray-600">
+                    No account? <a href="@RegisterUrl" class="font-semibold text-brand-700 underline">Sign up</a>
+                </p>
+            </div>
+        </Card>
+    </EditForm>
+
+    @if (unreachable)
+    {
+        @* Honest about the local-development default: with Api:UseMocks=true no API is expected to be running,
+           so there is nothing to sign in to. *@
+        <p class="mt-4 text-sm text-gray-600">
+            Development runs on mock data by default (<code>Api:UseMocks=true</code>), which means there is no API
+            to sign in to. Point this app at a running API to use real accounts — see
+            <code>src/DoggoDex.Web/Api/README.md</code>.
+        </p>
+    }
+}
+
+
+@code {
+    /// <summary>
+    /// Where to go after a successful sign-in, from <c>?returnUrl=</c>. Supplied by whoever sent the visitor
+    /// here (the API-401 redirect, or a link they followed) and only ever a path on this site —
+    /// <see cref="Auth.ReturnUrl"/> refuses everything else.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnTo { get; set; }
+
+    /// <summary>"required" (never signed in) or "expired" (the token stopped working), from the same places.</summary>
+    [SupplyParameterFromQuery(Name = "reason")]
+    public string? Reason { get; set; }
+
+    private readonly LoginRequest draft = new();
+    private AuthOutcome? outcome;
+    private string? email;
+    private bool unreachable;
+    private bool redirected;
+    private string returnUrl = ReturnUrl.Home;
+
+    /// <summary>Signed in already — the page has nothing to ask for.</summary>
+    private string? signedInAs => Auth.AuthClaims.DisplayName(HttpContextAccessor.HttpContext?.User);
+
+    private string RegisterUrl => ReturnTo is { Length: > 0 } target && ReturnUrl.IsLocal(target)
+        ? $"/register?returnUrl={Uri.EscapeDataString(target)}"
+        : "/register";
+
+    private string? ReasonMessage => Reason?.ToLowerInvariant() switch
+    {
+        "required" => "Sign in to see profiles and post reviews.",
+        "expired" => "Your session expired, so you were signed out. Sign in again to continue.",
+        _ => null
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        returnUrl = ReturnUrl.Sanitize(ReturnTo);
+
+        await ReadPostedCredentialsAsync();
+    }
+
+    /// <summary>
+    /// Fills <see cref="draft"/> from this request's form body. Read by hand because the site renders
+    /// statically: there is no circuit to bind a model through, which is the same reason every other form on
+    /// the site reads its own fields (see Components/Reviews/ReviewForm.razor).
+    /// </summary>
+    private async Task ReadPostedCredentialsAsync()
+    {
+        var request = HttpContextAccessor.HttpContext?.Request;
+
+        if (request is null || !HttpMethods.IsPost(request.Method) || !request.HasFormContentType)
+        {
+            return;
+        }
+
+        var form = await request.ReadFormAsync();
+
+        // Trimmed because a trailing space pasted with an e-mail is the most common "wrong password" there is;
+        // the API normalises case, so only whitespace needs handling here.
+        email = form["Email"].ToString().Trim();
+        draft.Email = email;
+        draft.Password = form["Password"].ToString();
+    }
+
+    private async Task SignInAsync()
+    {
+        outcome = null;
+        unreachable = false;
+
+        var problems = Validate(draft);
+
+        if (problems.Count > 0)
+        {
+            outcome = new AuthOutcome(AuthStatus.InvalidInput, Errors: problems);
+            return;
+        }
+
+        try
+        {
+            outcome = await AuthApi.LoginAsync(draft);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            unreachable = true;
+            outcome = new AuthOutcome(
+                AuthStatus.Unavailable,
+                Message: exception is TaskCanceledException
+                    ? "The sign-in service took too long to answer."
+                    : "The sign-in service is unreachable right now.");
+        }
+
+        if (outcome is { IsSuccess: true, Response: { } auth })
+        {
+            // The cookie, and nothing else: no token is written into the page, and the API's expiry is what the
+            // cookie's Expires says (AuthCookie.Properties).
+            await AuthCookie.SignInAsync(HttpContextAccessor.HttpContext!, auth);
+
+            // Post/redirect/get, so a reload does not re-post the password.
+            redirected = AuthRedirect.Try(HttpContextAccessor.HttpContext, returnUrl);
+        }
+    }
+
+    /// <summary>
+    /// The same DataAnnotations the API validates against, run locally so an obviously empty form never makes a
+    /// round trip. Anything this misses the API still catches, and its messages replace these.
+    /// </summary>
+    private static Dictionary<string, string[]> Validate(LoginRequest request)
+    {
+        var problems = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+        if (string.IsNullOrWhiteSpace(request.Email))
+        {
+            problems["Email"] = ["Enter your e-mail address."];
+        }
+        else if (!new EmailAddressAttribute().IsValid(request.Email))
+        {
+            problems["Email"] = ["That does not look like an e-mail address."];
+        }
+
+        if (string.IsNullOrEmpty(request.Password))
+        {
+            problems["Password"] = ["Enter your password."];
+        }
+
+        return problems;
+    }
+
+    private string ErrorFor(string field) =>
+        outcome is { IsSuccess: false } ? outcome.ErrorFor(field) : "";
+}

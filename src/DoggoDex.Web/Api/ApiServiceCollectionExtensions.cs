@@ -16,10 +16,19 @@ public static class ApiServiceCollectionExtensions
         IConfiguration configuration,
         IHostEnvironment environment)
     {
+        // The store is a singleton resolved from the root provider, so its accessor has to be available there:
+        // registering it here means a host cannot wire up the API clients without the one dependency that makes
+        // them per-request safe. AddHttpContextAccessor is idempotent.
+        services.AddHttpContextAccessor();
+
         // Built from the configuration and environment this method was given, so the store answers from exactly
         // the values every client is configured with — no ambient IConfiguration lookup that a different host
-        // could satisfy differently. TryAdd, so the sign-in flow (DOG-11) can replace the store later.
-        services.TryAddSingleton<IApiTokenStore>(new ConfiguredApiTokenStore(configuration, environment));
+        // could satisfy differently. Singleton because BearerTokenHandler is; the store finds the current
+        // request through IHttpContextAccessor instead of capturing a scope (see HttpContextApiTokenStore).
+        services.TryAddSingleton<IApiTokenStore>(provider => new HttpContextApiTokenStore(
+            provider.GetRequiredService<IHttpContextAccessor>(),
+            configuration,
+            environment));
 
         services.AddTransient<BearerTokenHandler>();
 
@@ -37,6 +46,11 @@ public static class ApiServiceCollectionExtensions
         // "profile not found" card.
         services.AddHttpClient<DoggoDexApiClient>(Configure)
             .AddHttpMessageHandler<BearerTokenHandler>();
+
+        // Sign-in and registration, in both modes and deliberately WITHOUT the bearer handler: these two
+        // endpoints are anonymous, and sending whatever token the current request carries would be pointless
+        // at best. No mock implementation exists on purpose — see IAuthApi.
+        services.AddHttpClient<IAuthApi, HttpAuthApi>(Configure);
 
         if (useMocks)
         {
