@@ -15,18 +15,6 @@
 {
     <p class="text-gray-600">Loading profile…</p>
 }
-else if (signInRequired)
-{
-    @* The API answered 401, which means the profile may well exist — so this is deliberately not the
-       404 path and not a retry card. *@
-    <Card>
-        <p class="font-semibold text-gray-900">Sign in to continue</p>
-        <p class="mt-1 text-sm text-gray-600">Profiles and their reviews are only visible to signed-in members.</p>
-        <div class="mt-4">
-            <AppLink Href="/login">Sign in</AppLink>
-        </div>
-    </Card>
-}
 else if (errorMessage is not null)
 {
     <Card>
@@ -102,7 +90,6 @@ else if (profile is not null)
 @code {
     private ProfileLookupResponse? profile;
     private bool loading;
-    private bool signInRequired;
     private string? errorMessage;
 
     /// <summary>Slug or legacy shareable id from the route.</summary>
@@ -128,23 +115,18 @@ else if (profile is not null)
     private async Task LoadAsync()
     {
         loading = true;
-        signInRequired = false;
         errorMessage = null;
 
         try
         {
+            // A 401 is left to Auth/SignInRedirectMiddleware: it signs the visitor out (their token is no longer
+            // accepted) and sends them to /login?returnUrl=…, which is the same answer /search gives.
             profile = await ProfileApi.GetProfileAsync(Slug);
 
             if (profile is null)
             {
                 MarkNotFound();
             }
-        }
-        catch (SignInRequiredException)
-        {
-            // Not a 404: the profile may exist, we simply cannot see it without a token yet.
-            signInRequired = true;
-            profile = null;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {

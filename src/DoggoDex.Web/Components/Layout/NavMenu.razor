@@ -33,12 +33,31 @@
 @code {
     // One definition of the links, used by both breakpoints, so the two never drift apart. Every entry
     // is at least 44px tall: on the phone the panel stacks them into full-width rows.
+    //
+    // Who is signed in decides what the menu offers. AuthorizeView reads the cascading authentication
+    // state (CookieAuthExtensions.AddCascadingAuthenticationState), which static rendering would not
+    // provide on its own.
     private RenderFragment Links => @<text>
         <NavLink href="/search" class="flex min-h-11 items-center text-gray-900 hover:underline">Search</NavLink>
-        <NavLink href="/profile" class="flex min-h-11 items-center text-gray-900 hover:underline">My profile</NavLink>
-        <NavLink href="/login" class="flex min-h-11 items-center text-gray-900 hover:underline">Log in</NavLink>
-        <a href="/signup" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">Sign up</a>
+        <AuthorizeView Context="auth">
+            <Authorized>
+                @* The e-mail is the whole account name the API stores; there is no display name to show. *@
+                <span class="flex min-h-11 items-center text-sm font-semibold text-gray-600">@AuthClaims.DisplayName(auth.User)</span>
+
+                @* Signing out is a POST with an antiforgery token, not a link: a GET could be triggered by a
+                   prefetch or another site. The nav has two copies of this fragment (wide and narrow), and a
+                   form per copy is valid HTML — only the clicked one submits. *@
+                <form method="post" action="@AuthEndpoints.LogoutPath" class="flex">
+                    <AntiforgeryToken />
+                    <AppButton Type="submit" Variant="secondary">Sign out</AppButton>
+                </form>
+            </Authorized>
+            <NotAuthorized>
+                <NavLink href="/login" class="flex min-h-11 items-center text-gray-900 hover:underline">Log in</NavLink>
+                <a href="/register" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">Sign up</a>
+            </NotAuthorized>
+        </AuthorizeView>
     </text>;
 
-    // Sprint 2: swap the links above based on auth state and role (Owner / Business).
+    // E1b adds "My profile" back once /profile exists; linking a route that 404s is worse than not linking it.
 }

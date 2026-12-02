@@ -1,7 +1,8 @@
 using DoggoDex.Web.Api;
+using DoggoDex.Web.Tests.Testing;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 
 namespace DoggoDex.Web.Tests.Api;
@@ -49,11 +50,16 @@ public class ApiConfigurationTests
     [InlineData("Development", Token)]
     [InlineData("Staging", null)]
     [InlineData("Production", null)]
-    public void ConfiguredApiTokenStore_OnlyHandsOutTheTokenInDevelopment(
+    public void TheTokenStore_OnlyHandsOutTheConfiguredTokenInDevelopment(
         string environmentName,
         string? expected)
     {
-        var store = new ConfiguredApiTokenStore(Config(Token), Environment(environmentName));
+        // No request in flight, so this is the development stand-in path only. The signed-in cookie, which
+        // wins over it, is covered by HttpContextApiTokenStoreTests.
+        var store = new HttpContextApiTokenStore(
+            new HttpContextAccessor(),
+            Config(Token),
+            Environment(environmentName));
 
         Assert.Equal(expected, store.Token);
     }
@@ -109,15 +115,4 @@ public class ApiConfigurationTests
             .Build();
 
     private static IHostEnvironment Environment(string name) => new TestHostEnvironment(name);
-
-    private sealed class TestHostEnvironment(string environmentName) : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = environmentName;
-
-        public string ApplicationName { get; set; } = "DoggoDex.Web";
-
-        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
-
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
 }

@@ -1,0 +1,248 @@
+@page "/register"
+@* The menu's "Sign up" link pointed at /signup before this page existed; keep the old address working. *@
+@page "/signup"
+@using System.ComponentModel.DataAnnotations
+@using DoggoDex.Shared.Auth
+@inject IAuthApi AuthApi
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* E1. Registration creates the account on the API and signs the new user in with the token
+   POST /api/auth/register returns, so nobody has to type their password twice or visit a second page. The
+   role is chosen here because the API records it per account, and Admin is not offered: the API refuses to
+   self-register one, so the form does not pretend otherwise. *@
+<PageTitle>Create an account · DoggoDex</PageTitle>
+
+<h1 class="text-3xl font-extrabold text-gray-900">Create an account</h1>
+
+@if (signedInAs is not null)
+{
+    <Card Class="mt-4">
+        <p class="font-semibold text-gray-900">You're signed in as @signedInAs.</p>
+        <p class="mt-1 text-sm text-gray-600">Sign out first if you want to create another account.</p>
+        <div class="mt-4">
+            <AppLink Href="/search">Browse profiles</AppLink>
+        </div>
+    </Card>
+}
+else if (redirected)
+{
+    @* Reached only when the redirect above did not happen; the happy path is a GET. *@
+    <Card Class="mt-4">
+        <p class="font-semibold text-gray-900">Your account is ready and you're signed in.</p>
+        <div class="mt-4">
+            <AppLink Href="@returnUrl">Continue</AppLink>
+        </div>
+    </Card>
+}
+else
+{
+    <EditForm Model="@draft" OnValidSubmit="RegisterAsync" FormName="register" class="mt-4">
+        <Card>
+            <div class="flex flex-col gap-4">
+                <label for="email" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                    E-mail
+                    <input id="email" name="Email" type="email" value="@email" autocomplete="email"
+                           required maxlength="256"
+                           class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                </label>
+                @if (ErrorFor("Email") is { Length: > 0 } emailError)
+                {
+                    <p class="-mt-2 text-sm font-semibold text-red-700">@emailError</p>
+                }
+
+                <label for="password" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                    Password
+                    <input id="password" name="Password" type="password" autocomplete="new-password"
+                           required minlength="8" maxlength="100"
+                           class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                </label>
+                <p class="-mt-2 text-sm text-gray-600">8-100 characters, with a lowercase letter and a digit.</p>
+                @if (ErrorFor("Password") is { Length: > 0 } passwordError)
+                {
+                    <p class="-mt-2 text-sm font-semibold text-red-700">@passwordError</p>
+                }
+            </div>
+
+            @* Radios, exactly like the review form's scores: the browser posts the chosen value and this page
+               reads it back, with no circuit involved. *@
+            <fieldset class="mt-6 border-t-2 border-gray-200 pt-4">
+                <legend class="font-semibold text-gray-900">I'm joining as</legend>
+                <p class="text-sm text-gray-600">This decides what you can do later; it is stored on your account.</p>
+
+                <div class="mt-3 flex flex-col gap-2">
+                    @foreach (var option in RoleOptions)
+                    {
+                        <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-3 hover:border-brand-600 has-checked:border-brand-600 has-checked:bg-brand-50">
+                            <input type="radio" name="Role" value="@option.Role" class="mt-1 size-4"
+                                   checked="@(selectedRole == option.Role)" required />
+                            <span>
+                                <span class="block font-semibold text-gray-900">@option.Label</span>
+                                <span class="block text-sm text-gray-600">@option.Hint</span>
+                            </span>
+                        </label>
+                    }
+                </div>
+
+                @if (ErrorFor("Role") is { Length: > 0 } roleError)
+                {
+                    <p class="mt-2 text-sm font-semibold text-red-700">@roleError</p>
+                }
+            </fieldset>
+
+            @if (outcome is { IsSuccess: false })
+            {
+                <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                    @outcome.Summary
+                </p>
+            }
+
+            <div class="mt-6 flex flex-wrap items-center gap-4">
+                <AppButton Type="submit">Create account</AppButton>
+                <p class="text-sm text-gray-600">
+                    Already registered? <a href="@LoginUrl" class="font-semibold text-brand-700 underline">Sign in</a>
+                </p>
+            </div>
+        </Card>
+    </EditForm>
+
+    @if (unreachable)
+    {
+        <p class="mt-4 text-sm text-gray-600">
+            Development runs on mock data by default (<code>Api:UseMocks=true</code>), which means there is no API
+            to register against. Point this app at a running API to create real accounts — see
+            <code>src/DoggoDex.Web/Api/README.md</code>.
+        </p>
+    }
+}
+
+
+@code {
+    /// <summary>The roles a visitor may join as. Admin is absent on purpose: the API rejects a self-registered one.</summary>
+    private static readonly (UserRole Role, string Label, string Hint)[] RoleOptions =
+    [
+        (UserRole.Owner, "A dog owner", "You have dogs of your own and want them reviewed."),
+        (UserRole.Establishment, "An establishment", "A cafe, groomer or park that welcomes dogs."),
+        (UserRole.Community, "A community member", "You review the dogs and places you meet.")
+    ];
+
+    /// <summary>Where to go after registering, from <c>?returnUrl=</c>; local paths only.</summary>
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnTo { get; set; }
+
+    private readonly RegisterRequest draft = new();
+    private AuthOutcome? outcome;
+    private string? email;
+    private UserRole? selectedRole;
+    private bool unreachable;
+    private bool redirected;
+    private string returnUrl = ReturnUrl.Home;
+
+    private string? signedInAs => Auth.AuthClaims.DisplayName(HttpContextAccessor.HttpContext?.User);
+
+    private string LoginUrl => ReturnTo is { Length: > 0 } target && ReturnUrl.IsLocal(target)
+        ? $"/login?returnUrl={Uri.EscapeDataString(target)}"
+        : "/login";
+
+    protected override async Task OnInitializedAsync()
+    {
+        returnUrl = ReturnUrl.Sanitize(ReturnTo);
+
+        await ReadPostedFieldsAsync();
+    }
+
+    /// <summary>
+    /// Fills <see cref="draft"/> from this request's form body. Read by hand for the same reason the login and
+    /// review forms do it: a statically rendered page has no circuit to bind a model through.
+    /// </summary>
+    private async Task ReadPostedFieldsAsync()
+    {
+        var request = HttpContextAccessor.HttpContext?.Request;
+
+        if (request is null || !HttpMethods.IsPost(request.Method) || !request.HasFormContentType)
+        {
+            return;
+        }
+
+        var form = await request.ReadFormAsync();
+
+        email = form["Email"].ToString().Trim();
+        draft.Email = email;
+        draft.Password = form["Password"].ToString();
+
+        // An unparseable or Admin role stays null here and is reported by Validate, so a tampered form post
+        // cannot create an Admin through the UI.
+        if (Enum.TryParse<UserRole>(form["Role"], ignoreCase: true, out var role) && role != UserRole.Admin)
+        {
+            selectedRole = role;
+            draft.Role = role;
+        }
+    }
+
+    private async Task RegisterAsync()
+    {
+        outcome = null;
+        unreachable = false;
+
+        var problems = Validate(draft);
+
+        if (problems.Count > 0)
+        {
+            outcome = new AuthOutcome(AuthStatus.InvalidInput, Errors: problems);
+            return;
+        }
+
+        try
+        {
+            outcome = await AuthApi.RegisterAsync(draft);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            unreachable = true;
+            outcome = new AuthOutcome(
+                AuthStatus.Unavailable,
+                Message: exception is TaskCanceledException
+                    ? "The sign-in service took too long to answer."
+                    : "The sign-in service is unreachable right now.");
+        }
+
+        if (outcome is { IsSuccess: true, Response: { } auth })
+        {
+            // The API returns a token on registration, so there is no second round trip: the new account is
+            // signed in immediately, with the same cookie /login would have produced.
+            await AuthCookie.SignInAsync(HttpContextAccessor.HttpContext!, auth);
+
+            redirected = AuthRedirect.Try(HttpContextAccessor.HttpContext, returnUrl);
+        }
+    }
+
+    /// <summary>
+    /// Runs the DataAnnotations on <see cref="RegisterRequest"/> — the API's own contract, including the
+    /// password rule — so the messages here and the API's cannot drift apart.
+    /// </summary>
+    private Dictionary<string, string[]> Validate(RegisterRequest request)
+    {
+        var problems = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+        if (selectedRole is null)
+        {
+            problems["Role"] = ["Choose how you're joining."];
+        }
+
+        var results = new List<ValidationResult>();
+
+        if (!Validator.TryValidateObject(request, new ValidationContext(request), results, validateAllProperties: true))
+        {
+            foreach (var result in results)
+            {
+                // Each attribute on the DTO names one member, so the message lands under its own field.
+                var field = result.MemberNames.FirstOrDefault() ?? "Form";
+                problems[field] = [result.ErrorMessage ?? "That value is not valid."];
+            }
+        }
+
+        return problems;
+    }
+
+    private string ErrorFor(string field) =>
+        outcome is { IsSuccess: false } ? outcome.ErrorFor(field) : "";
+}
