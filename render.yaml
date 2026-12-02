@@ -35,6 +35,10 @@ services:
         value: doggodex-web
       - key: Cors__AllowedOrigin
         sync: false # you type this in the Render dashboard (the Web URL)
+      # Seed:Enabled is deliberately absent, and must stay absent. Seeding is off outside Development, and
+      # this blueprint must never opt in: demo rows belong in a throwaway environment. Setting it to true
+      # would seed demo data but still no Admin account and no account that accepts the published
+      # Password1! — see src/DoggoDex.Api/Infrastructure/SeedPolicy.cs.
 
   # ---------- Blazor Web ----------
   - type: web
