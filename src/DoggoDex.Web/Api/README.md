@@ -1,18 +1,22 @@
 # `DoggoDex.Web.Api`
 
-The web app talks to the API through two interfaces — `IProfileApi` (search, one profile) and `IReviewApi`
-(the review list and posting) — and picks an implementation from configuration. Both implementations return
-the real `DoggoDex.Shared` DTOs, so switching between them never touches component code:
+The web app talks to the API through four interfaces — `IProfileApi` (search, one profile), `IReviewApi` (the
+review list and posting), `IOwnerApi` (your owner profile) and `IDogApi` (your dogs) — plus `IAuthApi` for
+sign-in, and picks an implementation from configuration. Every implementation returns the real
+`DoggoDex.Shared` DTOs, so switching between them never touches component code:
 
 | | mocks | HTTP |
 | --- | --- | --- |
-| Types | `MockProfileApi`, `MockReviewApi` | `HttpProfileApi`, `HttpReviewApi` |
-| Data | seeded in memory (`MockProfileData`, `MockReviewData`) | `/api/search`, `/api/profiles/{slug}`, `/api/reviews` |
+| Types | `MockProfileApi`, `MockReviewApi` | `HttpProfileApi`, `HttpReviewApi`, `HttpOwnerApi`, `HttpDogApi`, `HttpAuthApi` |
+| Data | seeded in memory (`MockProfileData`, `MockReviewData`) | `/api/search`, `/api/profiles/{slug}`, `/api/reviews`, `/api/owners/*`, `/api/dogs/*` |
 | Needs the API running | no | yes |
-| Needs a JWT | no | yes — profile and review reads are `[Authorize]` on main |
+| Needs a JWT | no | yes — everything except `GET api/dogs/{id}` and the two auth endpoints |
 
-Main's own `DoggoDexApiClient` (`Services/DoggoDexApiClient.cs`) stays as it is and is registered in the same
-place, so every client shares one base address and one token.
+The account clients (`IOwnerApi`, `IDogApi`) have **no mock**, for the same reason `IAuthApi` has none: a fake
+would store a dog in a list no search result and no public profile can see, which is worse than the honest
+answer. With `Api:UseMocks=true` nobody can sign in either, so `/profile` and `/profile/dogs/*` are unreachable
+in that mode rather than showing something that is not real.
+
 
 ## One switch, one base address, one token
 
@@ -103,7 +107,33 @@ Without a token the API answers `401`, and that is no longer a page-level state:
 sends the browser to `/login?returnUrl=…`, signing out a stale cookie on the way. A `403` is different — a token
 was sent and the role is wrong, which signing in cannot fix — so it stays an ordinary failure.
 
-## Files
+## The account pages (E1b)
+
+`/profile` is the page that finishes what `/register` starts, and it is the one place the app writes to the
+API on the user's behalf:
+
+1. **Registering does not create an owner profile.** `POST /api/auth/register` stores the login only;
+   `POST /api/owners` is what publishes the owner — and with it a public page and the right to add dogs.
+   `GET api/owners/me` answering `404` is therefore the normal first visit to `/profile`, not an error, and
+   the page offers the create form (`IOwnerApi.CreateAsync`). Once a profile exists the same form updates it
+   (`PUT api/owners/me`).
+2. **Dogs belong to an owner profile.** `POST api/dogs` answers `400 "Create an owner profile before adding a
+   dog."` for an account without one, so `/profile/dogs/new` offers that step instead of a form that cannot
+   succeed. `PUT`/`DELETE api/dogs/{id}` answer `403` for someone else's dog, which `IDogApi` reports as
+   `AccountOutcomeStatus.Forbidden` — signing in again would not change it.
+3. **Only an Owner has an owner profile.** `OwnersController` is `OwnerOnly`, so `/profile` never calls it for
+   an Establishment, Community or Admin account; those roles get a card saying what their account can do and a
+   link to search. The role comes from the cookie's `role` claim, not from a second API call.
+4. **`/dogs/{id}` still works.** It was the first dog page (Bootstrap, interactive). A dog's address is its
+   slug now, so `Routing/LegacyRoutes.cs` answers a `302` to `/p/{slug}` — an endpoint, not a component, since
+   there is nothing to render.
+5. **Writes are plain form posts** (`save-owner`, `dog`, `remove-dog`), because the site renders statically:
+   no circuit, no click handlers, and post/redirect/get after every successful save (`Auth/AuthRedirect.cs`).
+
+`AccountOutcome<T>` (`AccountOutcome.cs`) is the one shape both clients return: `Saved` / `Removed` /
+`Invalid` / `Conflict` / `Forbidden` / `NotFound` / `Unavailable`, plus the API's own message and per-field
+validation errors. A `401` is not one of those — it stays `SignInRequiredException`, so one middleware decides
+what a dead token means for every page.
 
 - `ApiConfiguration.cs` — `ApiBaseUrl` / `Api:UseMocks` resolution, in one place.
 - `BearerTokenHandler.cs` — `IApiTokenStore` and the handler that attaches the current user's token.
@@ -113,10 +143,14 @@ was sent and the role is wrong, which signing in cannot fix — so it stays an o
   the sign-in and registration forms render.
 - `ApiToken.cs` — reads `sub` and `exp` out of a JWT without validating it, so the UI can recognise its own rows
   and the cookie can expire with the token.
-- `ApiServiceCollectionExtensions.cs` — registers `DoggoDexApiClient`, `IProfileApi`, `IReviewApi` and `IAuthApi`
-  on one `HttpClient` setup, with mocks behind `Api:UseMocks`.
+- `ApiServiceCollectionExtensions.cs` — registers `IProfileApi`, `IReviewApi`, `IAuthApi`, `IOwnerApi` and
+  `IDogApi` on one `HttpClient` setup, with mocks behind `Api:UseMocks`.
 - `IProfileApi.cs` / `HttpProfileApi.cs` — `SearchAsync(q, type, page, pageSize)` and `GetProfileAsync(slug)`.
   `null` from `GetProfileAsync` is the API's 404; a 401 is `SignInRequiredException`.
+- `IOwnerApi.cs` / `HttpOwnerApi.cs` — `GET api/owners/me`, `POST api/owners`, `PUT api/owners/me`.
+- `IDogApi.cs` / `HttpDogApi.cs` — read one dog, create, update, delete.
+- `AccountOutcome.cs` — the status + message + per-field errors shape those two return, and the one place a
+  `ProblemDetails` body is read.
 - `SignInRequiredException.cs` — the API said 401. Nothing catches it per page any more: `Auth/SignInRedirectMiddleware`
   does, once, for every page.
 - `IReviewApi.cs` / `HttpReviewApi.cs` — `ReviewTarget`, `ListAsync`, `CreateAsync`, and the outcome enum the

@@ -1,13 +1,12 @@
-using DoggoDex.Web.Services;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace DoggoDex.Web.Api;
 
 /// <summary>
 /// Registers every API client the pages talk to, so each new endpoint shares one definition of "mocks or
-/// real" instead of growing another copy of the if/else. That includes main's <c>DoggoDexApiClient</c>: all
-/// of them get the one base address from <see cref="ApiConfiguration.ResolveBaseAddress"/> and the one
-/// bearer-token handler, <see cref="BearerTokenHandler"/>.
+/// real" instead of growing another copy of the if/else. All of them get the one base address from
+/// <see cref="ApiConfiguration.ResolveBaseAddress"/> and the one bearer-token handler,
+/// <see cref="BearerTokenHandler"/>.
 /// </summary>
 public static class ApiServiceCollectionExtensions
 {
@@ -41,16 +40,21 @@ public static class ApiServiceCollectionExtensions
 
         void Configure(HttpClient client) => client.BaseAddress = baseAddress;
 
-        // Registered in both modes: Components/Pages/DogProfile.razor injects this type directly, and
-        // leaving it out of the mock branch would fail that page with a DI error instead of its
-        // "profile not found" card.
-        services.AddHttpClient<DoggoDexApiClient>(Configure)
-            .AddHttpMessageHandler<BearerTokenHandler>();
-
         // Sign-in and registration, in both modes and deliberately WITHOUT the bearer handler: these two
         // endpoints are anonymous, and sending whatever token the current request carries would be pointless
         // at best. No mock implementation exists on purpose — see IAuthApi.
         services.AddHttpClient<IAuthApi, HttpAuthApi>(Configure);
+
+        // The account pages' own writes (owner profile, dogs), in both modes and, like IAuthApi, with no mock
+        // implementation: a fake would "save" a dog into a list no other page, no search result and no public
+        // profile can see, which is a worse answer than the sign-in prompt these pages give while mocks are on
+        // (nobody can sign in without a real API, so the pages are unreachable in that mode anyway).
+        services.AddHttpClient<IOwnerApi, HttpOwnerApi>(Configure)
+            .AddHttpMessageHandler<BearerTokenHandler>();
+
+        services.AddHttpClient<IDogApi, HttpDogApi>(Configure)
+            .AddHttpMessageHandler<BearerTokenHandler>();
+
 
         if (useMocks)
         {

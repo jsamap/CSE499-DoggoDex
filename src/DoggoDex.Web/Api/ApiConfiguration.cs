@@ -2,9 +2,9 @@ namespace DoggoDex.Web.Api;
 
 /// <summary>
 /// THE place the web app resolves <c>ApiBaseUrl</c>, <c>Api:UseMocks</c> and <c>Api:AccessToken</c>, so every
-/// client — <see cref="IProfileApi"/>, <see cref="IReviewApi"/> and main's <c>DoggoDexApiClient</c> — cannot
-/// drift apart into two base addresses, two "are we mocking?" answers or two ideas about whether a
-/// development token is allowed here.
+/// client — <see cref="IProfileApi"/>, <see cref="IReviewApi"/>, <see cref="IOwnerApi"/>, <see cref="IDogApi"/>
+/// and <see cref="IAuthApi"/> — cannot drift apart into two base addresses, two "are we mocking?" answers or two
+/// ideas about whether a development token is allowed here.
 /// </summary>
 public static class ApiConfiguration
 {

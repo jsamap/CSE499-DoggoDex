@@ -5,7 +5,7 @@
     <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         @* Absolute hrefs: a bare "search" resolves against the current path, so on /p/sky it became
            /p/search. The brand link would even reload the current page. *@
-        <a href="/" class="text-xl font-extrabold text-gray-900">DoggoDex</a>
+        <a href="/" class="inline-flex min-h-11 items-center text-xl font-extrabold text-gray-900">DoggoDex</a>
 
         <nav class="hidden items-center gap-6 sm:flex" aria-label="Main">
             @Links
@@ -41,6 +41,9 @@
         <NavLink href="/search" class="flex min-h-11 items-center text-gray-900 hover:underline">Search</NavLink>
         <AuthorizeView Context="auth">
             <Authorized>
+                @* E1b: the account page, where an Owner creates their profile and adds dogs. *@
+                <NavLink href="/profile" class="flex min-h-11 items-center text-gray-900 hover:underline">My profile</NavLink>
+
                 @* The e-mail is the whole account name the API stores; there is no display name to show. *@
                 <span class="flex min-h-11 items-center text-sm font-semibold text-gray-600">@AuthClaims.DisplayName(auth.User)</span>
 
@@ -59,5 +62,6 @@
         </AuthorizeView>
     </text>;
 
-    // E1b adds "My profile" back once /profile exists; linking a route that 404s is worse than not linking it.
+    // E1b: "My profile" lives in the Authorized branch above, next to the e-mail and "Sign out", because the
+    // page needs a signed-in account (it shows that account's owner profile and dogs).
 }

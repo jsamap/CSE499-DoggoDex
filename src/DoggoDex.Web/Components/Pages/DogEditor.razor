@@ -1,0 +1,431 @@
+@page "/profile/dogs/new"
+@page "/profile/dogs/{Id:guid}"
+@using System.Globalization
+@using DoggoDex.Shared.Profiles
+@inject IDogApi DogApi
+@inject IOwnerApi OwnerApi
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* E1b. One component for both halves of a dog's life in the directory: adding one (/profile/dogs/new) and
+   editing or removing it (/profile/dogs/{id}). Plain form posts, because the site renders statically; the
+   owner is never chosen here — the API takes it from the bearer token, which is also what stops one account
+   from editing another account's dog. *@
+<PageTitle>@(IsNew ? "Add a dog" : "Edit dog") · DoggoDex</PageTitle>
+
+@if (leaving)
+{
+    @* Reached only when the redirect did not happen; the happy path is a GET of /login. *@
+    <Card>
+        <p class="font-semibold text-gray-900">Sign in to manage your dogs.</p>
+        <div class="mt-4">
+            <AppLink Href="@SignInUrl">Sign in</AppLink>
+        </div>
+    </Card>
+}
+else if (missing)
+{
+    @* A non-200 status stops Blazor from writing this page; UseStatusCodePagesWithReExecute then renders
+       Components/Pages/NotFound.razor (same approach as Components/Pages/Profile.razor). *@
+}
+else if (role is not null)
+{
+    <h1 class="text-3xl font-extrabold text-gray-900">@(IsNew ? "Add a dog" : "Edit dog")</h1>
+    <p class="mt-1 text-gray-700">
+        @(IsNew
+            ? "A dog profile is what neighbours find in search and write reviews about."
+            : "Change the details below, or remove this dog from the directory.")
+    </p>
+
+    @if (role != UserRole.Owner)
+    {
+        <Card Class="mt-6">
+            <p class="font-semibold text-gray-900">Dog profiles belong to Owner accounts</p>
+            <p class="mt-1 text-sm text-gray-600">
+                This account is a @RoleWord account, so it can browse and review, but it cannot own a dog
+                profile. Signing up with an Owner account is the way to add one.
+            </p>
+            <div class="mt-4 flex flex-wrap gap-3">
+                <AppLink Href="/search">Find a dog to review</AppLink>
+                <AppLink Href="/profile" Variant="secondary">My profile</AppLink>
+            </div>
+        </Card>
+    }
+    else if (loading)
+    {
+        <p class="mt-6 text-gray-600">Loading…</p>
+    }
+    else if (needsOwnerProfile)
+    {
+        @* The API answers 400 "Create an owner profile before adding a dog." for a bare account; the page
+           offers the step that is missing instead of a form that cannot succeed. *@
+        <Card Class="mt-6">
+            <p class="font-semibold text-gray-900">Create your owner profile first</p>
+            <p class="mt-1 text-sm text-gray-600">
+                A dog is added to an owner profile, and this account does not have one yet.
+            </p>
+            <div class="mt-4">
+                <AppLink Href="/profile">Create your owner profile</AppLink>
+            </div>
+        </Card>
+    }
+    else if (loadMessage is not null)
+    {
+        <Card Class="mt-6">
+            <p class="font-semibold text-gray-900">We couldn't open that dog.</p>
+            <p class="mt-1 text-sm text-gray-600">@loadMessage</p>
+            <div class="mt-4 flex flex-wrap gap-3">
+                <AppLink Href="/profile" Variant="secondary">Back to my profile</AppLink>
+                <AppLink Href="/search" Variant="secondary">Browse profiles</AppLink>
+            </div>
+        </Card>
+    }
+    else
+    {
+
+        <EditForm Model="draft" OnValidSubmit="SaveAsync" FormName="dog" class="mt-4">
+            <Card>
+                <div class="flex flex-col gap-4">
+                    <label for="dog-name" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                        Name <span aria-hidden="true">*</span>
+                        <input id="dog-name" name="Name" type="text" value="@draft.Name"
+                               required maxlength="100"
+                               class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                    </label>
+                    @if (ErrorFor("Name") is { Length: > 0 } nameError)
+                    {
+                        <p class="-mt-2 text-sm font-semibold text-red-700">@nameError</p>
+                    }
+
+                    <label for="dog-breed" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                        Breed (optional)
+                        <input id="dog-breed" name="Breed" type="text" value="@draft.Breed" maxlength="100"
+                               placeholder="e.g. Siberian Husky"
+                               class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                    </label>
+                    @if (ErrorFor("Breed") is { Length: > 0 } breedError)
+                    {
+                        <p class="-mt-2 text-sm font-semibold text-red-700">@breedError</p>
+                    }
+
+                    <label for="dog-age" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                        Age in years (optional)
+                        <input id="dog-age" name="Age" type="number" inputmode="numeric" min="0" max="35" step="1"
+                               value="@draft.Age"
+                               class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                    </label>
+                    @if (ageError is { Length: > 0 })
+                    {
+                        <p class="-mt-2 text-sm font-semibold text-red-700">@ageError</p>
+                    }
+
+                    <label for="dog-photo" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                        Photo URL (optional)
+                        <input id="dog-photo" name="ProfilePhotoUrl" type="url" value="@draft.ProfilePhotoUrl"
+                               maxlength="400" placeholder="https://…"
+                               class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                    </label>
+                    @if (ErrorFor("ProfilePhotoUrl") is { Length: > 0 } photoError)
+                    {
+                        <p class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
+                    }
+                </div>
+
+                @if (saveResult is { IsSuccess: false, Message: { Length: > 0 } message })
+                {
+                    <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">@message</p>
+                }
+
+                <div class="mt-6 flex flex-wrap items-center gap-4">
+                    <AppButton Type="submit">@(IsNew ? "Add dog" : "Save changes")</AppButton>
+                    <AppLink Href="/profile" Variant="secondary">Cancel</AppLink>
+                </div>
+            </Card>
+        </EditForm>
+
+        @if (!IsNew)
+        {
+            @* Removing is destructive and has no undo, so it sits behind a native <details> disclosure: one
+               deliberate extra click, with no JavaScript and no circuit (the same argument as the mobile menu in
+               NavMenu). *@
+            <section class="mt-10 rounded-xl border-2 border-red-300 bg-white p-6" aria-labelledby="remove-heading">
+
+@code {
+    private readonly DogUpsertRequest draft = new();
+
+    private AccountOutcome<DogResponse>? saveResult;
+    private UserRole? role;
+    private string? ageError;
+    private string? loadMessage;
+    private bool loading;
+    private bool leaving;
+    private bool missing;
+    private bool needsOwnerProfile;
+    private bool posted;
+
+    /// <summary>Null on /profile/dogs/new, set on /profile/dogs/{id}.</summary>
+    [Parameter] public Guid? Id { get; set; }
+
+    private bool IsNew => Id is null;
+
+    private string SignInUrl =>
+        $"/login?returnUrl={Uri.EscapeDataString(IsNew ? "/profile/dogs/new" : $"/profile/dogs/{Id}")}&reason=required";
+
+    private string RoleWord => role switch
+    {
+        UserRole.Establishment => "business",
+        UserRole.Community => "community",
+        UserRole.Admin => "admin",
+        _ => "non-owner"
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var httpContext = HttpContextAccessor.HttpContext;
+        role = AuthClaims.RoleOf(httpContext?.User);
+
+        if (role is null)
+        {
+            // Same answer as an API 401: sign in, then come back to this exact dog.
+            leaving = AuthRedirect.Try(
+                httpContext,
+                ReturnUrl.Login(CookieAuthExtensions.ReturnUrlOf(httpContext!.Request), "required"));
+
+            return;
+        }
+
+        // Only an Owner can have dogs; the page says so instead of letting the API answer 403.
+        if (role != UserRole.Owner)
+        {
+            return;
+        }
+
+        await ReadPostedDogAsync();
+
+        loading = true;
+
+        try
+        {
+            var mine = await OwnerApi.GetMineAsync();
+
+            if (mine.Status == AccountOutcomeStatus.NotFound)
+            {
+                needsOwnerProfile = true;
+                return;
+            }
+
+            if (!mine.IsSuccess || mine.Value is null)
+            {
+                loadMessage = mine.Message ?? "The profile service did not answer.";
+                return;
+            }
+
+            if (Id is not { } id)
+            {
+                return;
+            }
+
+            var dog = await DogApi.GetAsync(id);
+
+            if (dog.Status == AccountOutcomeStatus.NotFound)
+            {
+                MarkNotFound();
+                return;
+            }
+
+            if (!dog.IsSuccess || dog.Value is null)
+            {
+                loadMessage = dog.Message ?? "The profile service did not answer.";
+                return;
+            }
+
+            // GET api/dogs/{id} is anonymous, so the API will happily return someone else's dog. PUT/DELETE
+            // would answer 403, but showing an edit form for a dog that cannot be saved is a trap.
+            if (dog.Value.OwnerId != mine.Value.Id)
+            {
+                loadMessage = "This dog is on another owner's profile, so there is nothing here to edit.";
+                return;
+            }
+
+            if (!posted)
+            {
+                draft.Name = dog.Value.Name;
+                draft.Breed = dog.Value.Breed;
+                draft.Age = dog.Value.Age;
+                draft.ProfilePhotoUrl = dog.Value.ProfilePhotoUrl;
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            loadMessage = exception is TaskCanceledException
+                ? "The profile service took too long to answer."
+                : "The profile service is unreachable right now.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    /// <summary>
+    /// Fills <see cref="draft"/> from this request's form body. Read by hand because the site renders
+    /// statically: there is no circuit to bind a model through (see Components/Pages/Login.razor).
+    /// </summary>
+    private async Task ReadPostedDogAsync()
+    {
+        var request = HttpContextAccessor.HttpContext?.Request;
+
+        if (request is null || !HttpMethods.IsPost(request.Method) || !request.HasFormContentType)
+        {
+            return;
+        }
+
+        var form = await request.ReadFormAsync();
+
+        posted = true;
+
+        draft.Name = form["Name"].ToString().Trim();
+        draft.Breed = Trimmed(form["Breed"]);
+        draft.ProfilePhotoUrl = Trimmed(form["ProfilePhotoUrl"]);
+
+        var age = form["Age"].ToString().Trim();
+        if (age.Length == 0)
+        {
+            draft.Age = null;
+        }
+        else if (int.TryParse(age, NumberStyles.Integer, CultureInfo.InvariantCulture, out var years))
+        {
+            draft.Age = years;
+        }
+        else
+        {
+            ageError = "Age has to be a whole number of years.";
+        }
+    }
+
+    private static string? Trimmed(Microsoft.Extensions.Primitives.StringValues values)
+    {
+        var value = values.ToString().Trim();
+
+        return string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private async Task SaveAsync()
+    {
+        saveResult = null;
+
+        if (string.IsNullOrWhiteSpace(draft.Name))
+        {
+            saveResult = Rejected("Name", "Enter your dog's name.");
+            return;
+        }
+
+        if (ageError is not null)
+        {
+            return;
+        }
+
+        if (draft.Age is < 0 or > 35)
+        {
+            ageError = "Age must be between 0 and 35.";
+            return;
+        }
+
+        try
+        {
+            saveResult = Id is { } id
+                ? await DogApi.UpdateAsync(id, draft)
+                : await DogApi.CreateAsync(draft);
+
+            if (saveResult.IsSuccess)
+            {
+                // Post/redirect/get, so a reload does not re-post the form.
+                leaving = AuthRedirect.Try(HttpContextAccessor.HttpContext, "/profile");
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            saveResult = Unreachable(exception);
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        if (Id is not { } id)
+        {
+            return;
+        }
+
+        saveResult = null;
+
+        try
+        {
+            saveResult = await DogApi.RemoveAsync(id);
+
+            if (saveResult.IsSuccess)
+            {
+                leaving = AuthRedirect.Try(HttpContextAccessor.HttpContext, "/profile");
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            saveResult = Unreachable(exception);
+        }
+    }
+
+    private static AccountOutcome<DogResponse> Rejected(string field, string message) =>
+        new(
+            AccountOutcomeStatus.Invalid,
+            Message: "Some of the details need attention.",
+            Errors: new Dictionary<string, string[]> { [field] = [message] });
+
+    private static AccountOutcome<DogResponse> Unreachable(Exception exception) =>
+        new(
+            AccountOutcomeStatus.Unavailable,
+            Message: exception is TaskCanceledException
+                ? "The profile service took too long to answer."
+                : "The profile service is unreachable right now.");
+
+    private string ErrorFor(string field) => saveResult is { IsSuccess: false } ? saveResult.ErrorFor(field) : "";
+
+    /// <summary>
+    /// Answers 404 for a dog id that does not exist, rather than 200 with an apology. Nothing is rendered in
+    /// that state on purpose: a non-200 status stops Blazor from writing this page, so the status-code page
+    /// (Components/Pages/NotFound.razor) is what the visitor sees. Best effort — once the response has started
+    /// there is nothing left to set.
+    /// </summary>
+    private void MarkNotFound()
+    {
+        missing = true;
+
+        if (HttpContextAccessor.HttpContext is { Response.HasStarted: false } httpContext)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+}
+
+                <h2 id="remove-heading" class="text-lg font-bold text-gray-900">Remove this dog</h2>
+                <p class="mt-1 text-sm text-gray-600">
+                    The profile and its reviews stop being searchable, and its public link stops working. This
+                    cannot be undone.
+                </p>
+
+                <details class="mt-3">
+                    <summary class="inline-flex min-h-11 cursor-pointer list-none items-center rounded-lg border-2 border-red-700 px-5 font-semibold text-red-700 [&::-webkit-details-marker]:hidden">
+                        I want to remove @draft.Name
+                    </summary>
+
+                    <EditForm Model="draft" OnSubmit="RemoveAsync" FormName="remove-dog" class="mt-3">
+                        <div class="flex flex-wrap items-center gap-4">
+                            <button type="submit"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-red-700 bg-red-700 px-5 font-semibold text-white hover:bg-red-800">
+                                Yes, remove this dog
+                            </button>
+                            <AppLink Href="/profile" Variant="secondary">Keep it</AppLink>
+                        </div>
+                    </EditForm>
+                </details>
+            </section>
+        }
+    }
+}

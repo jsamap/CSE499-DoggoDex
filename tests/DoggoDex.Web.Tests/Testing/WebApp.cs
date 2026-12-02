@@ -82,11 +82,19 @@ internal static class AntiforgeryField
     /// <summary>The form handler name the framework put in the page for <paramref name="formName"/>.</summary>
     public static string HandlerFrom(string html, string formName)
     {
-        var match = Regex.Match(html, "name=\"_handler\"[^>]*?value=\"(?<handler>[^\"]+)\"");
+        // A page can carry more than one form (the dog form and its remove confirmation), each with its own
+        // hidden _handler, so the one that names the form under test is the one that gets posted back.
+        foreach (Match match in Regex.Matches(html, "name=\"_handler\"[^>]*?value=\"(?<handler>[^\"]+)\""))
+        {
+            var handler = match.Groups["handler"].Value;
 
-        return match.Success && match.Groups["handler"].Value.Contains(formName, StringComparison.Ordinal)
-            ? match.Groups["handler"].Value
-            : formName;
+            if (handler.Contains(formName, StringComparison.Ordinal))
+            {
+                return handler;
+            }
+        }
+
+        return formName;
     }
 }
 
