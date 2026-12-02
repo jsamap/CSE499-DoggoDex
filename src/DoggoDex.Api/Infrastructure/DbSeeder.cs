@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using DoggoDex.Api.Models;
 using DoggoDex.Shared.Models;
 using Microsoft.AspNetCore.Identity;
@@ -7,17 +8,35 @@ namespace DoggoDex.Api.Infrastructure;
 
 public static class DbSeeder
 {
-    /// <summary>Dev-only password shared by every seeded account: "Password1!"</summary>
+    /// <summary>
+    /// The password every seeded account shares in Development: "Password1!". It is public on purpose, which
+    /// is exactly why <see cref="SeedPolicy.AllowsDemoAccounts"/> confines it to Development.
+    /// </summary>
     public const string SeedPassword = "Password1!";
 
-    public static async Task SeedAsync(AppDbContext context)
+    /// <summary>The seeded Admin account — created only where <see cref="SeedPassword"/> is allowed.</summary>
+    public const string AdminEmail = "admin@doggodex.com";
+
+    /// <summary>
+    /// Writes the demo dataset: 5 accounts, 2 owners with 3 dogs, 2 establishments, and 7 reviews (one
+    /// Pending, one Hidden). Idempotent — a database that already holds users is left untouched, so a
+    /// restart, a redeploy or a second call adds nothing.
+    /// <para>
+    /// <paramref name="allowDemoAccounts"/> comes from <see cref="SeedPolicy.AllowsDemoAccounts"/> for the
+    /// running environment and is the only thing that permits the published password. When it is false the
+    /// Admin account is not created at all and every account gets a random password that is never logged,
+    /// stored or returned, so nothing seeded there can be signed into.
+    /// </para>
+    /// </summary>
+    public static async Task SeedAsync(AppDbContext context, bool allowDemoAccounts)
     {
         if (await context.Users.AnyAsync())
         {
             return;
         }
 
-        var defaultHash = new PasswordHasher<User>().HashPassword(new User(), SeedPassword);
+        var hasher = new PasswordHasher<User>();
+        var defaultHash = hasher.HashPassword(new User(), allowDemoAccounts ? SeedPassword : RandomPassword());
 
         // ==========================================
         // 1. USERS (Covering all 4 roles)
@@ -70,13 +89,20 @@ public static class DbSeeder
         var adminUser = new User
         {
             Id = Guid.NewGuid(),
-            Email = "admin@doggodex.com",
+            Email = AdminEmail,
             PasswordHash = defaultHash,
             Role = UserRole.Admin,
             CreatedAt = DateTime.UtcNow.AddDays(-60)
         };
 
-        context.Users.AddRange(owner1User, owner2User, cafeUser, hotelUser, communityUser, adminUser);
+        context.Users.AddRange(owner1User, owner2User, cafeUser, hotelUser, communityUser);
+
+        // Never outside Development: the Admin account is the one worth signing into, and its password is
+        // published in SeedPassword. An environment with a public URL must not hold either.
+        if (allowDemoAccounts)
+        {
+            context.Users.Add(adminUser);
+        }
 
         // ==========================================
         // 2. OWNER PROFILES
@@ -313,4 +339,11 @@ public static class DbSeeder
         context.Reviews.AddRange(reviews);
         await context.SaveChangesAsync();
     }
+
+    /// <summary>
+    /// A password nobody holds: 256 random bits, hashed and stored, never logged and never returned. Used
+    /// outside Development so the seeded rows still satisfy the schema without creating a usable login.
+    /// </summary>
+    private static string RandomPassword() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 }

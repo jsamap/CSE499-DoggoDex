@@ -58,7 +58,29 @@ using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await dbContext.Database.MigrateAsync();
-    await DbSeeder.SeedAsync(dbContext);
+
+    // Demo data is opt-in outside Development (Seed:Enabled) and defaults to off, so Production is never
+    // seeded. The published SeedPassword and the Admin account go further and never leave Development, even
+    // with Seed:Enabled=true: see SeedPolicy.
+    if (SeedPolicy.IsSeedingEnabled(builder.Configuration, builder.Environment))
+    {
+        var allowDemoAccounts = SeedPolicy.AllowsDemoAccounts(builder.Environment);
+
+        await DbSeeder.SeedAsync(dbContext, allowDemoAccounts);
+
+        app.Logger.LogInformation(
+            "Seeding ran in {Environment} (Seed:Enabled={SeedingEnabled}, demo accounts={AllowDemoAccounts}).",
+            builder.Environment.EnvironmentName,
+            builder.Configuration.GetValue<bool>(SeedPolicy.EnabledKey),
+            allowDemoAccounts);
+    }
+    else
+    {
+        app.Logger.LogInformation(
+            "Seeding disabled in {Environment}. Set {Key}=true to seed demo data.",
+            builder.Environment.EnvironmentName,
+            SeedPolicy.EnabledKey);
+    }
 }
 
 // --- ENABLE SWAGGER MIDDLEWARE ---
