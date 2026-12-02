@@ -1,0 +1,74 @@
+@using DoggoDex.Shared.Profiles
+@using DoggoDex.Web.Services
+@inject DoggoDexApiClient ApiClient
+
+<div class="card shadow-sm">
+    <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Linked Dogs (@Dogs.Count)</h5>
+        @if (CanAddDog)
+        {
+            <button type="button" class="btn btn-primary btn-sm" @onclick="() => _isAddOpen = true">
+                + Add Dog
+            </button>
+        }
+    </div>
+    <div class="card-body">
+        @if (Dogs.Count == 0)
+        {
+            <p class="text-muted mb-0">No dogs linked to this profile yet.</p>
+        }
+        else
+        {
+            <div class="list-group list-group-flush">
+                @foreach (var dog in Dogs)
+                {
+                    <a href="@($"/dogs/{dog.Id}")" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold">@dog.Name</div>
+                            <small class="text-muted">
+                                @(dog.Breed ?? "Mixed / Unspecified")
+                                @if (dog.Age.HasValue)
+                                {
+                                    <span> &bull; @dog.Age @(dog.Age == 1 ? "yr" : "yrs")</span>
+                                }
+                            </small>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-light text-dark border">@dog.AggregateRating.ToString("0.00") ★</span>
+                            <div class="small text-muted">@dog.ReviewCount reviews</div>
+                        </div>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<DogFormModal @bind-IsOpen="_isAddOpen"
+              BearerToken="@BearerToken"
+              OnSaved="HandleDogCreated" />
+
+@code {
+    [Parameter] public List<DogSummaryResponse> Dogs { get; set; } = [];
+    [Parameter] public bool CanAddDog { get; set; }
+    [Parameter] public string? BearerToken { get; set; }
+    [Parameter] public EventCallback OnDogsChanged { get; set; }
+
+    private bool _isAddOpen;
+
+    private async Task HandleDogCreated(DogResponse created)
+    {
+        Dogs.Add(new DogSummaryResponse
+        {
+            Id = created.Id,
+            Name = created.Name,
+            Breed = created.Breed,
+            Age = created.Age,
+            ProfilePhotoUrl = created.ProfilePhotoUrl,
+            Slug = created.Slug,
+            AggregateRating = created.AggregateRating,
+            ReviewCount = created.ReviewCount
+        });
+        await OnDogsChanged.InvokeAsync();
+    }
+}
