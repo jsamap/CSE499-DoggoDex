@@ -70,12 +70,12 @@
         </Card>
     }
 
-    <ReviewForm Slug="@Slug" />
+    <ReviewForm Target="@Target" />
 </section>
 
 @code {
-    /// <summary>Owner or dog slug, e.g. <c>sky-5jbsr</c>.</summary>
-    [Parameter, EditorRequired] public string Slug { get; set; } = "";
+    /// <summary>Whose reviews to list: the profile page's id and type, no slug involved.</summary>
+    [Parameter, EditorRequired] public ReviewTarget Target { get; set; }
 
     /// <summary>From <c>ProfileLookupResponse.AverageRating</c> — the API owns the aggregate.</summary>
     [Parameter] public double? AverageRating { get; set; }
@@ -108,7 +108,7 @@
 
         try
         {
-            var result = await ReviewApi.ListAsync(Slug, page, PageSize);
+            var result = await ReviewApi.ListAsync(Target, page, PageSize);
 
             reviews = result.Items;
             totalCount = result.TotalCount;

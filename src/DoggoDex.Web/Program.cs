@@ -7,11 +7,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// Data sources (profiles, search, reviews). Api:UseMocks only turns on in Development
+// Data sources (profiles, search, reviews, dogs). Api:UseMocks only turns on in Development
 // (appsettings.Development.json): the fallback is false so a deployment that forgets to set it talks
-// to the real API instead of quietly rendering seeded mock profiles. Both paths emit the same
-// DoggoDex.Shared DTOs. Registration lives in Api/ApiServiceCollectionExtensions.cs.
-builder.Services.AddDoggoDexApi(builder.Configuration);
+// to the real API instead of quietly rendering seeded mock profiles. Every client — the interfaces
+// below and main's DoggoDexApiClient — is registered in Api/ApiServiceCollectionExtensions.cs, which
+// is also the single place that resolves ApiBaseUrl and attaches the bearer token.
+builder.Services.AddDoggoDexApi(builder.Configuration, builder.Environment);
 
 // A profile slug that does not exist answers 404 instead of 200 with a "not found" body, which
 // needs the HttpResponse from a statically rendered page (Components/Pages/Profile.razor).

@@ -1,6 +1,8 @@
 using DoggoDex.Api.Auth;
 using DoggoDex.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
+using DoggoDex.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,9 +18,38 @@ builder.Services.AddDoggoDexAuth(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddControllers();
 
+builder.Services.AddScoped<RatingAggregationService>();
+
 // --- ADD SWAGGER SERVICES ---
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options => 
+{
+    //enable swagger to use JWT authentication
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Enter your JWT token"
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
 
 var app = builder.Build();
 

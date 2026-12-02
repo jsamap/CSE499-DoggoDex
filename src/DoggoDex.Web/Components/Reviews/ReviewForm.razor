@@ -10,7 +10,7 @@
 
    Validation also lives with the API: the DataAnnotations on CreateReviewRequest run on the server and
    the per-field messages it returns are rendered under the matching metric. Nothing here re-implements
-   the 1-5 or 1000-character rules, so the form cannot drift from the contract. *@
+   the 1-5 or 2000-character rules, so the form cannot drift from the contract. *@
 <section id="write-review" class="mt-10" aria-labelledby="write-review-heading">
     <h2 id="write-review-heading" class="text-2xl font-bold">Write a review</h2>
 
@@ -35,7 +35,7 @@
         <Card Class="mt-4">
             <p class="font-semibold text-gray-900">Thanks — your review is in.</p>
             <p class="mt-1 text-sm text-gray-600">
-                It is awaiting moderation, so only you can see it until it is approved.
+                It is published straight away and appears in the list on this page.
             </p>
         </Card>
     }
@@ -70,8 +70,8 @@
                     <label for="written-feedback" class="block font-semibold text-gray-900">
                         Anything else? (optional)
                     </label>
-                    <p class="text-sm text-gray-600">Up to 1000 characters. Reviews are checked before they appear.</p>
-                    <textarea id="written-feedback" name="WrittenFeedback" rows="4" maxlength="1000"
+                    <p class="text-sm text-gray-600">Up to 2000 characters.</p>
+                    <textarea id="written-feedback" name="WrittenFeedback" rows="4" maxlength="2000"
                               class="mt-2 w-full rounded-lg border-2 border-gray-400 bg-white p-3">@draft.WrittenFeedback</textarea>
                     @if (ErrorFor("WrittenFeedback") is { Length: > 0 } feedbackError)
                     {
@@ -89,8 +89,8 @@
 </section>
 
 @code {
-    /// <summary>Owner or dog slug the review is about, e.g. <c>sky-5jbsr</c>.</summary>
-    [Parameter, EditorRequired] public string Slug { get; set; } = "";
+    /// <summary>Whose profile the review is about: its id and type from <c>ProfileLookupResponse</c>.</summary>
+    [Parameter, EditorRequired] public ReviewTarget Target { get; set; }
 
     private readonly CreateReviewRequest draft = new();
     private CreateReviewOutcome? outcome;
@@ -131,13 +131,13 @@
 
         try
         {
-            outcome = await ReviewApi.CreateAsync(Slug, draft);
+            outcome = await ReviewApi.CreateAsync(Target, draft);
 
             if (outcome.IsSuccess)
             {
                 // Post/redirect/get: a reload must not repost, and the redirect lands on the review list
                 // where the author's own pending review now appears.
-                Navigation.NavigateTo($"/p/{Uri.EscapeDataString(Slug)}#reviews");
+                Navigation.NavigateTo($"{new Uri(Navigation.Uri).PathAndQuery}#reviews");
             }
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)

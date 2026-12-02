@@ -9,9 +9,9 @@
    - Require a pull request before merging (1 approval)
    - Require status checks: "Build & Test" and "Docker images build"
 2. In Render: New > Blueprint > connect the repo > it reads `render.yaml`.
-3. When prompted, leave `Api__BaseUrl` and `Cors__AllowedOrigin` blank on first run.
+3. When prompted, leave `ApiBaseUrl` and `Cors__AllowedOrigin` blank on first run.
 4. After the first deploy, copy each service's public URL:
-   - doggodex-web > Environment > `Api__BaseUrl` = API URL
+   - doggodex-web > Environment > `ApiBaseUrl` = API URL
    - doggodex-api > Environment > `Cors__AllowedOrigin` = Web URL
 5. Check `<api-url>/health` returns Healthy.
 

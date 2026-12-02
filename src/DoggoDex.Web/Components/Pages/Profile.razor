@@ -1,4 +1,6 @@
 @page "/p/{Slug}"
+@* /profiles/{slug} is the shape main's DogProfile page links owners with (DoggoDexApiClient.GetOwnerUrl). *@
+@page "/profiles/{Slug}"
 @using DoggoDex.Shared.Profiles
 @using DoggoDex.Web.Routing
 @inject IProfileApi ProfileApi
@@ -94,7 +96,7 @@ else if (profile is not null)
         }
     </article>
 
-    <ReviewSection Slug="@profile.Slug" AverageRating="profile.AverageRating" ReviewCount="profile.ReviewCount" />
+    <ReviewSection Target="ReviewTarget" AverageRating="profile.AverageRating" ReviewCount="profile.ReviewCount" />
 }
 
 @code {
@@ -107,6 +109,12 @@ else if (profile is not null)
     [Parameter] public string Slug { get; set; } = "";
 
     private bool IsDog => string.Equals(profile?.Type, "Dog", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The review endpoint is keyed by owner or dog id, never by slug, so the pages pass what
+    /// <c>ProfileLookupResponse</c> already gives them.
+    /// </summary>
+    private ReviewTarget ReviewTarget => IsDog ? ReviewTarget.Dog(profile!.Id) : ReviewTarget.Owner(profile!.Id);
 
     private string TypeLabel => IsDog ? "Dog" : "Owner";
 

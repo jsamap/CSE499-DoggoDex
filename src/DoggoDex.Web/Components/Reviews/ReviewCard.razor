@@ -1,16 +1,18 @@
 @using DoggoDex.Shared.Models
 
-@* One review. The list never contains hidden reviews; a pending review only reaches its author, and
-   says so instead of looking published. *@
+@* One review. The API returns no reviewer display name (see docs in src/DoggoDex.Web/Api/IReviewApi.cs),
+   so the header shows the reviewer type badge and the overall score instead of a name. The list never
+   contains hidden reviews; a pending review only reaches its author and says so. *@
 <article class="border-t-2 border-gray-200 py-5 first:border-t-0 first:pt-0">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 font-bold text-brand-700"
-              aria-hidden="true">@Initial</span>
+              aria-hidden="true">@TypeInitial</span>
 
         <div class="min-w-0">
-            <p class="font-semibold text-gray-900">@Review.ReviewerDisplayName</p>
+            <p class="font-semibold text-gray-900">@TypeLabel</p>
             <p class="text-xs text-gray-600">
-                <span class="font-semibold">@TypeLabel</span> · @Review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")
+                @Review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy") ·
+                <span class="font-semibold">@Review.OverallRating.ToString("0.00") / @RatingMetrics.Max</span>
             </p>
         </div>
 
@@ -43,14 +45,17 @@
 @code {
     [Parameter, EditorRequired] public ReviewResponse Review { get; set; } = default!;
 
-    private string Initial => string.IsNullOrEmpty(Review.ReviewerDisplayName)
-        ? "?"
-        : Review.ReviewerDisplayName[..1].ToUpperInvariant();
-
     private string TypeLabel => Review.ReviewerType switch
     {
         ReviewerType.Business => "Business",
         ReviewerType.Owner => "Owner",
         _ => "Community"
+    };
+
+    private string TypeInitial => Review.ReviewerType switch
+    {
+        ReviewerType.Business => "B",
+        ReviewerType.Owner => "O",
+        _ => "C"
     };
 }

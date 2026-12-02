@@ -6,17 +6,18 @@ using DoggoDex.Shared.Reviews;
 namespace DoggoDex.Web.Api;
 
 /// <summary>
-/// In-memory <see cref="IReviewApi"/> that behaves the way the assumed contract in
-/// <see cref="IReviewApi"/> describes: approved reviews only — plus your own pending ones, never hidden
-/// — newest first, paging clamped like search, the reviewer type decided from the fake user's role, and
-/// a second review for the same profile rejected as a duplicate.
+/// In-memory <see cref="IReviewApi"/> that behaves like the merged review endpoint: rows are keyed by owner or
+/// dog id, approved reviews are public — plus your own pending ones, never hidden — newest first, and a
+/// second review for the same target is rejected as a duplicate. A new review is stored as
+/// <see cref="ModerationStatus.Approved"/>, which is what <c>ReviewsController.Create</c> does, so the mock
+/// does not pretend to have a moderation queue the API does not have.
 /// </summary>
 public sealed class MockReviewApi : IReviewApi
 {
-    /// <summary>Same defaults as search, so the mock and the real API clamp identically.</summary>
-    public const int DefaultPageSize = 20;
+    /// <summary>Same defaults as the real client, so both paginate identically.</summary>
+    public const int DefaultPageSize = HttpReviewApi.DefaultPageSize;
 
-    public const int MaxPageSize = 50;
+    public const int MaxPageSize = HttpReviewApi.MaxPageSize;
 
     private readonly List<ReviewResponse> reviews;
     private readonly MockCurrentUser user;
@@ -40,7 +41,7 @@ public sealed class MockReviewApi : IReviewApi
     public Guid? CurrentUserId => user.Id;
 
     public Task<PagedResult<ReviewResponse>> ListAsync(
-        string slug,
+        ReviewTarget target,
         int page = 1,
         int pageSize = 20,
         CancellationToken cancellationToken = default)
@@ -51,7 +52,7 @@ public sealed class MockReviewApi : IReviewApi
         lock (gate)
         {
             var visible = reviews
-                .Where(review => BelongsTo(review, slug) && IsVisible(review))
+                .Where(review => BelongsTo(review, target) && IsVisible(review))
                 .OrderByDescending(review => review.CreatedAt)
                 .ThenBy(review => review.Id)
                 .ToList();
@@ -67,57 +68,62 @@ public sealed class MockReviewApi : IReviewApi
     }
 
     public Task<CreateReviewOutcome> CreateAsync(
-        string slug,
+        ReviewTarget target,
         CreateReviewRequest request,
         CancellationToken cancellationToken = default)
     {
         var profile = MockProfileData.Profiles.FirstOrDefault(candidate =>
-            string.Equals(candidate.Slug, slug, StringComparison.OrdinalIgnoreCase));
+            candidate.Id == target.Id && IsDogProfile(candidate) == target.IsDog);
 
         if (profile is null)
         {
             return Task.FromResult(new CreateReviewOutcome(
                 CreateReviewStatus.NotFound,
-                Message: $"No profile matches '{slug}'."));
+                Message: "That profile no longer exists."));
         }
 
         var errors = Validate(request);
 
         if (errors.Count > 0)
         {
-            return Task.FromResult(new CreateReviewOutcome(CreateReviewStatus.Invalid, Errors: errors));
+            return Task.FromResult(new CreateReviewOutcome(
+                CreateReviewStatus.Invalid,
+                Message: "Some of the scores need attention.",
+                Errors: errors));
         }
 
         lock (gate)
         {
-            // One review per reviewer per profile, whatever its moderation state — matches the assumed 409.
-            if (reviews.Any(review => review.ReviewerId == user.Id && BelongsTo(review, slug)))
+            // One review per reviewer per target, whatever its moderation state — the API's 409.
+            if (reviews.Any(review => review.ReviewerId == user.Id && BelongsTo(review, target)))
             {
                 return Task.FromResult(new CreateReviewOutcome(
                     CreateReviewStatus.Duplicate,
                     Message: "You have already reviewed this profile."));
             }
 
-            var targetsDog = profile.Type == MockProfileData.DogType;
-
             var review = new ReviewResponse
             {
                 Id = Guid.NewGuid(),
                 ReviewerId = user.Id,
-                ReviewerDisplayName = user.DisplayName,
                 ReviewerType = user.ReviewerType,
-                OwnerSlug = targetsDog ? null : slug,
-                DogSlug = targetsDog ? slug : null,
+                OwnerId = target.IsDog ? null : target.Id,
+                DogId = target.IsDog ? target.Id : null,
                 LeashManners = request.LeashManners,
                 NoiseControl = request.NoiseControl,
                 SocialReactivity = request.SocialReactivity,
                 OwnerAttentiveness = request.OwnerAttentiveness,
                 Cleanliness = request.Cleanliness,
+                OverallRating = Math.Round(
+                    (request.LeashManners + request.NoiseControl + request.SocialReactivity
+                        + request.OwnerAttentiveness + request.Cleanliness) / 5.0m,
+                    2,
+                    MidpointRounding.AwayFromZero),
                 WrittenFeedback = string.IsNullOrWhiteSpace(request.WrittenFeedback)
                     ? null
                     : request.WrittenFeedback.Trim(),
                 CreatedAt = DateTime.UtcNow,
-                ModerationStatus = ModerationStatus.Pending
+                ModerationStatus = ModerationStatus.Approved
             };
 
             reviews.Add(review);
@@ -125,6 +131,8 @@ public sealed class MockReviewApi : IReviewApi
             return Task.FromResult(new CreateReviewOutcome(CreateReviewStatus.Created, review));
         }
     }
+
+    private static bool IsDogProfile(MockProfile profile) => profile.Type == MockProfileData.DogType;
 
     /// <summary>Approved is public; pending is visible to its author; hidden is never visible.</summary>
     private bool IsVisible(ReviewResponse review) => review.ModerationStatus switch
@@ -134,13 +142,12 @@ public sealed class MockReviewApi : IReviewApi
         _ => false
     };
 
-    private static bool BelongsTo(ReviewResponse review, string slug) =>
-        string.Equals(review.DogSlug, slug, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(review.OwnerSlug, slug, StringComparison.OrdinalIgnoreCase);
+    private static bool BelongsTo(ReviewResponse review, ReviewTarget target) =>
+        target.IsDog ? review.DogId == target.Id : review.OwnerId == target.Id;
 
     /// <summary>
-    /// Runs the annotations on <see cref="CreateReviewRequest"/>, so the rules live in one place and the
-    /// mock rejects exactly what the API's model binding would.
+    /// Runs the annotations on <see cref="CreateReviewRequest"/>, so the rules live in one place and the mock
+    /// rejects exactly what the API's model binding would.
     /// </summary>
     private static Dictionary<string, string[]> Validate(CreateReviewRequest request)
     {
