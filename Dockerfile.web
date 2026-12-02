@@ -1,13 +1,24 @@
 ARG DOTNET_VERSION=10.0
 
+# ---------- css ----------
+# Tailwind is compiled in its own stage so the .NET SDK image stays free of Node.
+# node:20 ships npm 10: @tailwindcss/oxide needs Node >= 20, and npm 9 (the
+# version Debian pairs with node 18) silently drops the platform binary of
+# optional dependencies (https://github.com/npm/cli/issues/4828), which used to
+# fail the image build with "Cannot find native binding".
+FROM node:20-bookworm-slim AS css
+WORKDIR /app
+
+COPY src/DoggoDex.Web/package.json src/DoggoDex.Web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+# Tailwind v4 discovers class names by scanning the Razor sources, so the whole
+# project goes in before the stylesheet is compiled.
+COPY src/DoggoDex.Web/ ./
+RUN npm run build:css
+
 # ---------- build ----------
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
-
-# Node is only needed to compile Tailwind CSS
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends nodejs npm \
-    && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /src
 
 COPY src/DoggoDex.Web/DoggoDex.Web.csproj src/DoggoDex.Web/
@@ -16,10 +27,9 @@ RUN dotnet restore src/DoggoDex.Web/DoggoDex.Web.csproj
 
 COPY src/ src/
 
-# Build Tailwind only if Emeribe's setup has a package.json with a build:css script
-RUN if [ -f src/DoggoDex.Web/package.json ]; then \
-      cd src/DoggoDex.Web && npm ci && npm run build:css; \
-    fi
+# Publish the stylesheet generated from these sources rather than the snapshot
+# committed to wwwroot, so the image can never ship stale CSS.
+COPY --from=css /app/wwwroot/tailwind.css src/DoggoDex.Web/wwwroot/tailwind.css
 
 RUN dotnet publish src/DoggoDex.Web/DoggoDex.Web.csproj \
     -c Release -o /app/publish --no-restore

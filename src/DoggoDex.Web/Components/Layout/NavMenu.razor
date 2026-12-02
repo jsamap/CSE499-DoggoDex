@@ -1,30 +1,44 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">DoggoDex.Web</a>
+@* The site renders statically, so @onclick never fires: a button that toggled a field did nothing in
+   the browser. Both breakpoints now use markup the browser handles on its own — inline links on wide
+   screens, a native <details> disclosure on narrow ones. *@
+<header class="relative border-b-2 border-gray-300 bg-white">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+        @* Absolute hrefs: a bare "search" resolves against the current path, so on /p/sky it became
+           /p/search. The brand link would even reload the current page. *@
+        <a href="/" class="text-xl font-extrabold text-gray-900">DoggoDex</a>
+
+        <nav class="hidden items-center gap-6 sm:flex" aria-label="Main">
+            @Links
+        </nav>
+
+        @* <details>/<summary> opens and closes without JavaScript or a circuit, and keeps keyboard and
+           screen-reader support the browser already knows how to announce ("expanded"/"collapsed"). *@
+        <details class="group sm:hidden">
+            <summary class="flex min-h-11 cursor-pointer list-none items-center rounded-lg border-2 border-gray-900 px-3 font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+                <span class="group-open:hidden">Menu</span>
+                <span class="hidden group-open:inline">Close</span>
+            </summary>
+
+            @* top-full rather than a fixed offset, so the panel sits under the header whatever its height.
+               top-full measures to the padding box, which is 2px above the header's border, so the panel
+               carries its own top border to keep the divider continuous. *@
+            <nav class="absolute left-0 right-0 top-full z-20 flex flex-col gap-2 border-t-2 border-b-2 border-gray-300 bg-white p-4"
+                 aria-label="Main">
+                @Links
+            </nav>
+        </details>
     </div>
-</div>
+</header>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+@code {
+    // One definition of the links, used by both breakpoints, so the two never drift apart. Every entry
+    // is at least 44px tall: on the phone the panel stacks them into full-width rows.
+    private RenderFragment Links => @<text>
+        <NavLink href="/search" class="flex min-h-11 items-center text-gray-900 hover:underline">Search</NavLink>
+        <NavLink href="/profile" class="flex min-h-11 items-center text-gray-900 hover:underline">My profile</NavLink>
+        <NavLink href="/login" class="flex min-h-11 items-center text-gray-900 hover:underline">Log in</NavLink>
+        <a href="/signup" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">Sign up</a>
+    </text>;
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
-    </nav>
-</div>
-
+    // Sprint 2: swap the links above based on auth state and role (Owner / Business).
+}

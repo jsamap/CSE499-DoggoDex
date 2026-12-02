@@ -1,0 +1,156 @@
+@using System.Globalization
+@inject IReviewApi ReviewApi
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* DOG-21. Posting a review is a plain form POST, not a click handler: the site renders statically, so
+   there is no circuit for @onclick, and a POST plus redirect survives reloads. The reviewer and the
+   reviewer type are never chosen here — the API derives both from the token (Establishment becomes
+   Business, everyone else Community), which is why CreateReviewRequest has no such field.
+
+   Validation also lives with the API: the DataAnnotations on CreateReviewRequest run on the server and
+   the per-field messages it returns are rendered under the matching metric. Nothing here re-implements
+   the 1-5 or 2000-character rules, so the form cannot drift from the contract. *@
+<section id="write-review" class="mt-10" aria-labelledby="write-review-heading">
+    <h2 id="write-review-heading" class="text-2xl font-bold">Write a review</h2>
+
+    @if (!ReviewApi.CanSubmitReviews)
+    {
+        @* The real client cannot post until sign-in exists (DOG-11). Say so instead of rendering a form
+           whose submit could only ever come back 401. *@
+        <Card Class="mt-4">
+            <p class="font-semibold text-gray-900">Sign in to write a review</p>
+            <p class="mt-1 text-sm text-gray-600">
+                A review is stored against the account that wrote it, so posting one needs a sign-in. The form
+                is available while the app runs on the mock API, which stands in for a signed-in neighbour.
+            </p>
+            <div class="mt-4">
+                <AppLink Href="/login">Sign in</AppLink>
+            </div>
+        </Card>
+    }
+    else if (outcome?.IsSuccess == true)
+    {
+        @* Reached only when the redirect below did not happen; the happy path is a GET. *@
+        <Card Class="mt-4">
+            <p class="font-semibold text-gray-900">Thanks — your review is in.</p>
+            <p class="mt-1 text-sm text-gray-600">
+                It is published straight away and appears in the list on this page.
+            </p>
+        </Card>
+    }
+    else
+    {
+        <EditForm Model="draft" OnValidSubmit="SubmitAsync" FormName="write-review" class="mt-4">
+            <Card>
+                <p class="text-sm text-gray-600">
+                    Score each dimension from 1 to @RatingMetrics.Max. Your reviewer type comes from your
+                    account — nothing here is entered by hand.
+                </p>
+
+                @foreach (var metric in RatingMetrics.All)
+                {
+                    <div class="mt-2">
+                        <RatingInput Metric="metric" Value="@metric.Read(draft)" />
+                        @if (ErrorFor(metric.Key) is { Length: > 0 } error)
+                        {
+                            <p class="text-sm font-semibold text-red-700">@error</p>
+                        }
+                    </div>
+                }
+
+                @if (outcome is { IsSuccess: false, Message: { Length: > 0 } message })
+                {
+                    <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                        @message
+                    </p>
+                }
+
+                <div class="mt-6 border-t-2 border-gray-200 pt-4">
+                    <label for="written-feedback" class="block font-semibold text-gray-900">
+                        Anything else? (optional)
+                    </label>
+                    <p class="text-sm text-gray-600">Up to 2000 characters.</p>
+                    <textarea id="written-feedback" name="WrittenFeedback" rows="4" maxlength="2000"
+                              class="mt-2 w-full rounded-lg border-2 border-gray-400 bg-white p-3">@draft.WrittenFeedback</textarea>
+                    @if (ErrorFor("WrittenFeedback") is { Length: > 0 } feedbackError)
+                    {
+                        <p class="mt-1 text-sm font-semibold text-red-700">@feedbackError</p>
+                    }
+                </div>
+
+                <div class="mt-6 flex flex-wrap items-center gap-4">
+                    <AppButton Type="submit">Post review</AppButton>
+                    <p class="text-sm text-gray-600">One review per profile; editing comes later.</p>
+                </div>
+            </Card>
+        </EditForm>
+    }
+</section>
+
+@code {
+    /// <summary>Whose profile the review is about: its id and type from <c>ProfileLookupResponse</c>.</summary>
+    [Parameter, EditorRequired] public ReviewTarget Target { get; set; }
+
+    private readonly CreateReviewRequest draft = new();
+    private CreateReviewOutcome? outcome;
+
+    protected override async Task OnInitializedAsync() => await ReadPostedScoresAsync();
+
+    /// <summary>
+    /// Fills <see cref="draft"/> from this request's form body. Read by hand because the metric list is
+    /// dynamic: the radios are named after <see cref="RatingMetric.Key"/>, so the same loop that renders
+    /// them also decides what to read back, and a metric added to RatingMetrics needs no form change.
+    /// </summary>
+    private async Task ReadPostedScoresAsync()
+    {
+        var request = HttpContextAccessor.HttpContext?.Request;
+
+        if (request is null || !HttpMethods.IsPost(request.Method) || !request.HasFormContentType)
+        {
+            return;
+        }
+
+        var form = await request.ReadFormAsync();
+
+        foreach (var metric in RatingMetrics.All)
+        {
+            metric.Write(draft, ParseScore(form[metric.Key]));
+        }
+
+        draft.WrittenFeedback = form["WrittenFeedback"];
+    }
+
+    /// <summary>Missing or unparseable scores become 0, which the API rejects with its usual message.</summary>
+    private static int ParseScore(string? raw) =>
+        int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var score) ? score : 0;
+
+    private async Task SubmitAsync()
+    {
+        outcome = null;
+
+        try
+        {
+            outcome = await ReviewApi.CreateAsync(Target, draft);
+
+            if (outcome.IsSuccess)
+            {
+                // Post/redirect/get: a reload must not repost, and the redirect lands on the review list
+                // where the author's own pending review now appears.
+                Navigation.NavigateTo($"{new Uri(Navigation.Uri).PathAndQuery}#reviews");
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            outcome = new CreateReviewOutcome(
+                CreateReviewStatus.Unavailable,
+                Message: exception is TaskCanceledException
+                    ? "The review service took too long to answer."
+                    : "The review service is unreachable right now.");
+        }
+    }
+
+    private string ErrorFor(string field) =>
+        outcome is { IsSuccess: false } ? outcome.ErrorFor(field) : "";
+}
+

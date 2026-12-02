@@ -1,0 +1,29 @@
+@* One scored row of the review form: <RatingInput Metric="metric" Value="3" />.
+   Radios rather than a JS widget: the site renders statically, so the browser posts the chosen value
+   under the metric's key and the form component reads it back on the server. The five steps come from
+   RatingMetrics.Max, and the label/hint/name all come from the passed RatingMetric. *@
+<fieldset class="border-t-2 border-gray-200 py-4">
+    <legend class="font-semibold text-gray-900">@Metric.Label</legend>
+    <p class="text-sm text-gray-600">@Metric.Hint</p>
+
+    <div class="mt-3 flex flex-wrap gap-2">
+        @for (var score = 1; score <= RatingMetrics.Max; score++)
+        {
+            var value = score;
+
+            <label class="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg border-2 border-gray-300 bg-white px-2 font-semibold text-gray-900 hover:border-brand-600 has-checked:border-brand-600 has-checked:bg-brand-50 has-checked:text-brand-700">
+                <input type="radio" name="@Metric.Key" value="@value" class="size-4"
+                       checked="@(Value == value)" />
+                @value
+            </label>
+        }
+    </div>
+</fieldset>
+
+@code {
+    /// <summary>The metric being scored; supplies the label, the hint and the posted field name.</summary>
+    [Parameter, EditorRequired] public RatingMetric Metric { get; set; } = default!;
+
+    /// <summary>Current score, 0 when nothing has been chosen yet.</summary>
+    [Parameter] public int Value { get; set; }
+}

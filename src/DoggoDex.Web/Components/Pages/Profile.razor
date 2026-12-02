@@ -1,0 +1,176 @@
+@page "/p/{Slug}"
+@* /profiles/{slug} is the shape main's DogProfile page links owners with (DoggoDexApiClient.GetOwnerUrl). *@
+@page "/profiles/{Slug}"
+@using DoggoDex.Shared.Profiles
+@using DoggoDex.Web.Routing
+@inject IProfileApi ProfileApi
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* DOG-25. One profile by slug (a legacy shareable id also resolves). The reviews below are the
+   DOG-22 section; the "write a review" call to action and form are DOG-21. *@
+<PageTitle>@(profile?.Name ?? "Profile") · DoggoDex</PageTitle>
+
+@if (loading)
+{
+    <p class="text-gray-600">Loading profile…</p>
+}
+else if (signInRequired)
+{
+    @* The API answered 401, which means the profile may well exist — so this is deliberately not the
+       404 path and not a retry card. *@
+    <Card>
+        <p class="font-semibold text-gray-900">Sign in to continue</p>
+        <p class="mt-1 text-sm text-gray-600">Profiles and their reviews are only visible to signed-in members.</p>
+        <div class="mt-4">
+            <AppLink Href="/login">Sign in</AppLink>
+        </div>
+    </Card>
+}
+else if (errorMessage is not null)
+{
+    <Card>
+        <p class="font-semibold text-gray-900">We couldn't load this profile.</p>
+        <p class="mt-1 text-sm text-gray-600">@errorMessage</p>
+        <div class="mt-4">
+            <AppLink Href="@(PageUrl.Current(Navigation.Uri))" Variant="secondary">Try again</AppLink>
+        </div>
+    </Card>
+}
+else if (profile is not null)
+{
+    <article>
+        <header class="flex flex-wrap items-start gap-6">
+            @if (!string.IsNullOrWhiteSpace(profile.PhotoUrl))
+            {
+                <img src="@profile.PhotoUrl" alt="" width="128" height="128"
+                     class="h-32 w-32 shrink-0 rounded-xl object-cover" />
+            }
+            else
+            {
+                <span class="flex h-32 w-32 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-4xl font-bold text-brand-700"
+                      aria-hidden="true">@Initial</span>
+            }
+
+            <div class="min-w-0">
+                <p class="text-sm font-semibold uppercase tracking-wide text-gray-600">@TypeLabel</p>
+                <h1 class="text-3xl font-extrabold text-gray-900">@profile.Name</h1>
+
+                @if (IsDog && !string.IsNullOrWhiteSpace(profile.OwnerSlug))
+                {
+                    @* No breed here: ProfileLookupResponse does not carry it (SearchResultItem does).
+                       Ask on DOG-18..20 rather than inventing a field the API cannot fill. *@
+                    <p class="mt-1 text-gray-700">
+                        Owned by
+                        <a href="@($"/p/{Uri.EscapeDataString(profile.OwnerSlug)}")"
+                           class="font-semibold text-brand-700 underline">@profile.OwnerName</a>
+                    </p>
+                }
+
+                <div class="mt-2">
+                    <StarRating Value="profile.AverageRating" Count="profile.ReviewCount" />
+                </div>
+
+                @* DOG-21. An in-page anchor, not a click handler: the form sits in the review section
+                   below, so this works with no circuit and can also be linked to directly. *@
+                <div class="mt-4">
+                    <AppLink Href="#write-review">Write a review</AppLink>
+                </div>
+            </div>
+        </header>
+
+        @if (profile.Dogs.Count > 0)
+        {
+            <section class="mt-8">
+                <h2 class="text-xl font-bold text-gray-900">Dogs</h2>
+                <ul class="mt-2 flex flex-wrap gap-2">
+                    @foreach (var dog in profile.Dogs)
+                    {
+                        <li>
+                            <a href="@($"/p/{Uri.EscapeDataString(dog.Slug)}")"
+                               class="inline-flex min-h-11 items-center rounded-lg border-2 border-gray-300 bg-white px-4 font-semibold text-gray-900 hover:border-brand-600">@dog.Name</a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </article>
+
+    <ReviewSection Target="ReviewTarget" AverageRating="profile.AverageRating" ReviewCount="profile.ReviewCount" />
+}
+
+@code {
+    private ProfileLookupResponse? profile;
+    private bool loading;
+    private bool signInRequired;
+    private string? errorMessage;
+
+    /// <summary>Slug or legacy shareable id from the route.</summary>
+    [Parameter] public string Slug { get; set; } = "";
+
+    private bool IsDog => string.Equals(profile?.Type, "Dog", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The review endpoint is keyed by owner or dog id, never by slug, so the pages pass what
+    /// <c>ProfileLookupResponse</c> already gives them.
+    /// </summary>
+    private ReviewTarget ReviewTarget => IsDog ? ReviewTarget.Dog(profile!.Id) : ReviewTarget.Owner(profile!.Id);
+
+    private string TypeLabel => IsDog ? "Dog" : "Owner";
+
+    private string Initial => string.IsNullOrEmpty(profile?.Name) ? "?" : profile.Name[..1].ToUpperInvariant();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        signInRequired = false;
+        errorMessage = null;
+
+        try
+        {
+            profile = await ProfileApi.GetProfileAsync(Slug);
+
+            if (profile is null)
+            {
+                MarkNotFound();
+            }
+        }
+        catch (SignInRequiredException)
+        {
+            // Not a 404: the profile may exist, we simply cannot see it without a token yet.
+            signInRequired = true;
+            profile = null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            errorMessage = exception is TaskCanceledException
+                ? "The profile service took too long to answer."
+                : "The profile service is unreachable right now.";
+            profile = null;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    /// <summary>
+    /// Answers 404 for an unknown slug instead of 200 with a "not found" body. Nothing is rendered
+    /// here on purpose: a non-200 status stops Blazor from writing this page (the response came back
+    /// empty when this component tried to explain itself), so UseStatusCodePagesWithReExecute renders
+    /// Components/Pages/NotFound.razor instead, which links back to search. Best effort — once the
+    /// response has started there is nothing left to set.
+    /// </summary>
+    private void MarkNotFound()
+    {
+        if (HttpContextAccessor.HttpContext is { Response.HasStarted: false } httpContext)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+}

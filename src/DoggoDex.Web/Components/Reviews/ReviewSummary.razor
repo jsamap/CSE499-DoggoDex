@@ -1,0 +1,42 @@
+@using DoggoDex.Shared.Models
+
+@* Aggregate half of the review section: the profile's own rating comes from ProfileLookupResponse
+   (AverageRating/ReviewCount); the per-metric bars are averages over the approved reviews on screen.
+   Pending reviews are excluded so the bars agree with the API's own aggregate. *@
+@{
+    var approved = Reviews
+        .Where(review => review.ModerationStatus == ModerationStatus.Approved)
+        .ToList();
+}
+
+<div class="flex flex-wrap items-start gap-x-10 gap-y-6">
+    <div class="min-w-36">
+        <p class="text-4xl font-bold text-gray-900">@(AverageRating?.ToString("0.0") ?? "—")</p>
+        <StarRating Value="AverageRating" Count="ReviewCount" />
+    </div>
+
+    <div class="min-w-64 flex-1 space-y-2">
+        @foreach (var metric in RatingMetrics.All)
+        {
+            <ReviewMetricBar Label="@metric.Label" Value="@RatingMetrics.Average(approved, metric)" />
+        }
+
+        @if (approved.Count > 0 && approved.Count < ReviewCount)
+        {
+            <p class="pt-1 text-xs text-gray-600">
+                Bars average the @approved.Count of @ReviewCount reviews shown here.
+            </p>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Profile aggregate, straight from <c>ProfileLookupResponse.AverageRating</c>.</summary>
+    [Parameter] public double? AverageRating { get; set; }
+
+    /// <summary>Profile aggregate, straight from <c>ProfileLookupResponse.ReviewCount</c>.</summary>
+    [Parameter] public int ReviewCount { get; set; }
+
+    /// <summary>The reviews currently on screen — the only data available for per-metric averages.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ReviewResponse> Reviews { get; set; } = [];
+}

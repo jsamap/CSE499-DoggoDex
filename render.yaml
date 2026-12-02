@@ -49,5 +49,5 @@ services:
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Staging
-      - key: Api__BaseUrl
+      - key: ApiBaseUrl
         sync: false # you type this in the Render dashboard (the API URL)

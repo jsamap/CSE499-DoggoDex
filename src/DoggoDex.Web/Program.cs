@@ -1,5 +1,5 @@
+using DoggoDex.Web.Api;
 using DoggoDex.Web.Components;
-using DoggoDex.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,13 +7,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
-    ?? throw new InvalidOperationException("Missing ApiBaseUrl configuration.");
+// Data sources (profiles, search, reviews, dogs). Api:UseMocks only turns on in Development
+// (appsettings.Development.json): the fallback is false so a deployment that forgets to set it talks
+// to the real API instead of quietly rendering seeded mock profiles. Every client — the interfaces
+// below and main's DoggoDexApiClient — is registered in Api/ApiServiceCollectionExtensions.cs, which
+// is also the single place that resolves ApiBaseUrl and attaches the bearer token.
+builder.Services.AddDoggoDexApi(builder.Configuration, builder.Environment);
 
-builder.Services.AddHttpClient<DoggoDexApiClient>(client =>
-{
-    client.BaseAddress = new Uri(apiBaseUrl.TrimEnd('/') + "/");
-});
+// A profile slug that does not exist answers 404 instead of 200 with a "not found" body, which
+// needs the HttpResponse from a statically rendered page (Components/Pages/Profile.razor).
+builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();
 

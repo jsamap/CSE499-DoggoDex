@@ -1,0 +1,61 @@
+@using DoggoDex.Shared.Models
+
+@* One review. The API returns no reviewer display name (see docs in src/DoggoDex.Web/Api/IReviewApi.cs),
+   so the header shows the reviewer type badge and the overall score instead of a name. The list never
+   contains hidden reviews; a pending review only reaches its author and says so. *@
+<article class="border-t-2 border-gray-200 py-5 first:border-t-0 first:pt-0">
+    <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 font-bold text-brand-700"
+              aria-hidden="true">@TypeInitial</span>
+
+        <div class="min-w-0">
+            <p class="font-semibold text-gray-900">@TypeLabel</p>
+            <p class="text-xs text-gray-600">
+                @Review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy") ·
+                <span class="font-semibold">@Review.OverallRating.ToString("0.00") / @RatingMetrics.Max</span>
+            </p>
+        </div>
+
+        @if (Review.ModerationStatus == ModerationStatus.Pending)
+        {
+            <span class="ml-auto rounded-full border-2 border-amber-500 px-3 py-1 text-xs font-semibold text-amber-700">
+                Awaiting moderation — only you can see this
+            </span>
+        }
+    </header>
+
+    <div class="mt-4 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach (var metric in RatingMetrics.All)
+        {
+            <div class="flex items-baseline justify-between gap-2 border-b border-gray-100 py-1">
+                <span class="text-xs text-gray-600">@metric.Label</span>
+                <span class="text-sm font-semibold text-gray-900">
+                    @metric.Score(Review)<span class="text-xs font-normal text-gray-500">/@RatingMetrics.Max</span>
+                </span>
+            </div>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Review.WrittenFeedback))
+    {
+        <p class="mt-4 whitespace-pre-line text-gray-800">@Review.WrittenFeedback</p>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ReviewResponse Review { get; set; } = default!;
+
+    private string TypeLabel => Review.ReviewerType switch
+    {
+        ReviewerType.Business => "Business",
+        ReviewerType.Owner => "Owner",
+        _ => "Community"
+    };
+
+    private string TypeInitial => Review.ReviewerType switch
+    {
+        ReviewerType.Business => "B",
+        ReviewerType.Owner => "O",
+        _ => "C"
+    };
+}
