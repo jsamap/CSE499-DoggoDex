@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DoggoDex.Tests/DoggoDex.Tests.csproj" />
+    <Project Path="tests/DoggoDex.Web.Tests/DoggoDex.Web.Tests.csproj" />
   </Folder>
 </Solution>
 
