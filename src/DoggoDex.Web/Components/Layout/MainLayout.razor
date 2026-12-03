@@ -1,10 +1,22 @@
 @inherits LayoutComponentBase
 
+@* The skip link comes first in the tab order: a keyboard user lands on it before the six nav links, and
+   following it puts focus in <main> rather than leaving it on the header. Tailwind's sr-only/focus pair
+   reveals it only while it is focused, so it adds nothing visually for everyone else. *@
 <div class="flex min-h-screen flex-col bg-stone-100 text-gray-900">
+    <a href="#main-content"
+       class="sr-only rounded-lg bg-white px-4 py-3 text-base font-semibold text-gray-900 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:ring-3 focus:ring-brand-600">
+        Skip to main content
+    </a>
+
     <NavMenu />
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+
+    @* tabindex="-1" makes the target of the skip link focusable without adding it to the tab order. The id is
+       what the link points at, so the two cannot drift apart. *@
+    <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         @Body
     </main>
+
     <footer class="border-t-2 border-gray-300 px-6 py-4 text-sm text-gray-600">
         DoggoDex · About · Contact
     </footer>

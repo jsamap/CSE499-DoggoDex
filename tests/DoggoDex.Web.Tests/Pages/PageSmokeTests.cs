@@ -36,7 +36,7 @@ public class PageSmokeTests
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1, Regex.Matches(html, "<h1").Count);
+        Assert.Single(Regex.Matches(html, "<h1"));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class PageSmokeTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Reviews", html, StringComparison.Ordinal);
-        Assert.Equal(1, Regex.Matches(html, "<h1").Count);
+        Assert.Single(Regex.Matches(html, "<h1"));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class PageSmokeTests
         var html = await browser.GetStringAsync($"/establishments/{establishments.StoredId}");
 
         Assert.Contains("Pet policy", html, StringComparison.Ordinal);
-        Assert.Equal(1, Regex.Matches(html, "<h1").Count);
+        Assert.Single(Regex.Matches(html, "<h1"));
     }
 
     [Fact]

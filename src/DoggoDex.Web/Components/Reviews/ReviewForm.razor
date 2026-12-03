@@ -51,17 +51,14 @@
                 @foreach (var metric in RatingMetrics.All)
                 {
                     <div class="mt-2">
-                        <RatingInput Metric="metric" Value="@metric.Read(draft)" />
-                        @if (ErrorFor(metric.Key) is { Length: > 0 } error)
-                        {
-                            <p class="text-sm font-semibold text-red-700">@error</p>
-                        }
+                        <RatingInput Metric="metric" Value="@metric.Read(draft)"
+                                     ErrorMessage="@ErrorFor(metric.Key)" />
                     </div>
                 }
 
                 @if (outcome is { IsSuccess: false, Message: { Length: > 0 } message })
                 {
-                    <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                    <p role="alert" class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
                         @message
                     </p>
                 }
@@ -70,12 +67,14 @@
                     <label for="written-feedback" class="block font-semibold text-gray-900">
                         Anything else? (optional)
                     </label>
-                    <p class="text-sm text-gray-600">Up to 2000 characters.</p>
+                    <p id="written-feedback-hint" class="text-sm text-gray-600">Up to 2000 characters.</p>
                     <textarea id="written-feedback" name="WrittenFeedback" rows="4" maxlength="2000"
+                              aria-invalid="@(ErrorFor("WrittenFeedback").Length > 0 ? "true" : null)"
+                              aria-describedby="@(ErrorFor("WrittenFeedback").Length > 0 ? "written-feedback-hint written-feedback-error" : "written-feedback-hint")"
                               class="mt-2 w-full rounded-lg border-2 border-gray-400 bg-white p-3">@draft.WrittenFeedback</textarea>
                     @if (ErrorFor("WrittenFeedback") is { Length: > 0 } feedbackError)
                     {
-                        <p class="mt-1 text-sm font-semibold text-red-700">@feedbackError</p>
+                        <p id="written-feedback-error" role="alert" class="mt-1 text-sm font-semibold text-red-700">@feedbackError</p>
                     }
                 </div>
 
