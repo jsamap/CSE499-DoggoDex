@@ -23,6 +23,20 @@ public interface IAuthApi
     /// the API's validation (which mirrors the DataAnnotations on <see cref="RegisterRequest"/>).
     /// </summary>
     Task<AuthOutcome> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// <c>POST api/auth/refresh</c> (DOG-9): exchanges the session's refresh token for a new access token and a new
+    /// refresh token. <see cref="AuthStatus.SessionExpired"/> means the session is over for good — the API refuses
+    /// unknown, expired, revoked and already-rotated tokens identically, on purpose.
+    /// </summary>
+    Task<AuthOutcome> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// <c>POST api/auth/logout</c> (DOG-9): revokes the refresh token at the API. Best effort by contract — the
+    /// local sign-out must succeed whether or not this does, because a browser must never be stuck signed in
+    /// waiting for a server it cannot reach. Returns whether the API accepted it.
+    /// </summary>
+    Task<bool> LogoutAsync(string refreshToken, CancellationToken cancellationToken = default);
 }
 
 /// <summary>How a sign-in or registration ended, in terms the forms can render.</summary>
@@ -39,6 +53,12 @@ public enum AuthStatus
 
     /// <summary>409 — that e-mail is already registered.</summary>
     EmailTaken,
+
+    /// <summary>
+    /// 401 from <c>POST api/auth/refresh</c>: the refresh token is unknown, expired, revoked or already rotated.
+    /// The session is over and the only way forward is to sign in again.
+    /// </summary>
+    SessionExpired,
 
     /// <summary>Anything else (5xx, an unreadable body), or the service could not be reached.</summary>
     Unavailable
@@ -67,6 +87,7 @@ public sealed record AuthOutcome(
         AuthStatus.InvalidCredentials => "That e-mail and password combination was not accepted.",
         AuthStatus.EmailTaken => "That e-mail is already registered. Sign in instead.",
         AuthStatus.InvalidInput => "Some of the details need attention.",
+        AuthStatus.SessionExpired => "Your session expired, so you were signed out. Sign in again to continue.",
         _ => "The sign-in service is unavailable right now."
     };
 }

@@ -14,7 +14,7 @@ public class TokenServiceTests
         Issuer = "test-issuer",
         Audience = "test-audience",
         ExpiryMinutes = 5
-    }));
+    }), TimeProvider.System);
 
     [Fact]
     public void CreateToken_ContainsUserIdAndRole()

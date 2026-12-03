@@ -44,6 +44,44 @@ namespace DoggoDex.Api.Migrations
                     b.ToTable("LoginAttempts");
                 });
 
+            modelBuilder.Entity("DoggoDex.Api.Auth.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReplacedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("DoggoDex.Api.Models.Dog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -304,6 +342,15 @@ namespace DoggoDex.Api.Migrations
                     b.HasIndex("UploadedByUserId");
 
                     b.ToTable("Photos");
+                });
+
+            modelBuilder.Entity("DoggoDex.Api.Auth.RefreshToken", b =>
+                {
+                    b.HasOne("DoggoDex.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DoggoDex.Api.Models.Dog", b =>

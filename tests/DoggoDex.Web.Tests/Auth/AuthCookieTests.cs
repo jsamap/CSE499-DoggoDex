@@ -120,6 +120,36 @@ public class AuthCookieTests
         Assert.Equal(AuthCookie.FallbackLifetime, options.ExpireTimeSpan);
     }
 
+    [Fact]
+    public void TheCookieExpires_WithTheRefreshToken_WhenThereIsOne()
+    {
+        var response = Response(TestJwt.WithExpiry(TokenExpiry), TokenExpiry.UtcDateTime);
+        response.RefreshToken = "an-opaque-refresh-token";
+        response.RefreshExpiresAtUtc = TokenExpiry.UtcDateTime.AddDays(7);
+
+        // DOG-9: the session ends when it can no longer be renewed, not when one access token does.
+        Assert.Equal(TokenExpiry.AddDays(7), AuthCookie.ExpiresAt(response));
+        Assert.Equal(TokenExpiry.AddDays(7), AuthCookie.Properties(response).ExpiresUtc);
+
+        // Both values ride inside the encrypted ticket, which is how a later request renews without a round trip
+        // to find out who it is.
+        var user = AuthCookie.Principal(response);
+        Assert.Equal("an-opaque-refresh-token", AuthClaims.RefreshTokenOf(user));
+        Assert.Equal(TokenExpiry.AddDays(7), AuthClaims.RefreshExpiresAtOf(user));
+    }
+
+    [Fact]
+    public void AUserWithoutARefreshToken_StillHasASession()
+    {
+        // A cookie written before DOG-9, or by an API that issued no refresh token: it must still work, and must
+        // simply have nothing to renew with.
+        var user = AuthCookie.Principal(Response(TestJwt.WithExpiry(TokenExpiry), TokenExpiry.UtcDateTime));
+
+        Assert.Null(AuthClaims.RefreshTokenOf(user));
+        Assert.Null(AuthClaims.RefreshExpiresAtOf(user));
+        Assert.Equal(TokenExpiry, AuthCookie.ExpiresAt(Response(TestJwt.WithExpiry(TokenExpiry), TokenExpiry.UtcDateTime)));
+    }
+
     private static AuthResponse Response(string token, DateTime expiresAtUtc) => new()
     {
         Token = token,

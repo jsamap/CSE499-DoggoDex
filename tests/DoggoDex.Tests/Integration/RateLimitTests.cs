@@ -133,14 +133,40 @@ public class RateLimitTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Refreshing_HasItsOwnBudget_SeparateFromTheCredentialOne()
+    {
+        if (!ApiFactory.HasDatabase)
+        {
+            return;
+        }
+
+        // One refresh a minute, credentials wide open: the two budgets must not be one bucket, or a shared address
+        // renewing a session would spend the sign-in budget (and vice versa).
+        using var limited = WithLimits(refreshPermit: 1);
+        using var client = limited.CreateClient();
+
+        using var first = await PostRefreshAsync(client);
+        Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);   // refused on its merits, not throttled
+
+        using var throttled = await PostRefreshAsync(client);
+        Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> PostRefreshAsync(HttpClient client) =>
+        client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = "not-a-real-token" });
+
     private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> WithLimits(
         int authPermit = 100000,
-        int globalPermit = 100000) =>
+        int globalPermit = 100000,
+        int refreshPermit = 100000) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration(
             (_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["RateLimiting:Auth:PermitLimit"] = authPermit.ToString(),
                 ["RateLimiting:Auth:WindowSeconds"] = "60",
+                ["RateLimiting:Refresh:PermitLimit"] = refreshPermit.ToString(),
+                ["RateLimiting:Refresh:WindowSeconds"] = "60",
                 ["RateLimiting:Global:PermitLimit"] = globalPermit.ToString(),
                 ["RateLimiting:Global:WindowSeconds"] = "60"
             })));
