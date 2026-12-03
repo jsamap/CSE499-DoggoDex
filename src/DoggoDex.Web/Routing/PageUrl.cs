@@ -62,6 +62,13 @@ public static class PageUrl
         return $"{path}{queryString}";
     }
 
+    /// <summary>
+    /// The path of <paramref name="url"/>, without its query or fragment. Used as a form's <c>action</c> when
+    /// submitting must drop the current filters — a GET form appends its own fields to exactly this value, so
+    /// an action that kept <c>?page=3</c> would keep a visitor on a page that no longer exists.
+    /// </summary>
+    public static string PathOf(string url) => Split(url).Path;
+
     private static bool Is(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>

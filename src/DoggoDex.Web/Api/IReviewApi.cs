@@ -40,6 +40,19 @@ public interface IReviewApi
         int pageSize = 20,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Every approved review for <paramref name="target"/>, in the API's own newest-first order.
+    /// </summary>
+    /// <remarks>
+    /// The endpoint is not paged — it answers one bare array — so this is the contract and <see cref="ListAsync"/>
+    /// is the convenience that cuts a page out of it. Review sorting (DOG-22) has to see the whole list before it
+    /// can order it; sorting only the five rows of the current page would put the lowest-rated review of page 1
+    /// above the highest-rated review on page 2.
+    /// </remarks>
+    Task<IReadOnlyList<ReviewResponse>> ListAllAsync(
+        ReviewTarget target,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Posts a review for the signed-in user and returns what the UI should say about it.</summary>
     Task<CreateReviewOutcome> CreateAsync(
         ReviewTarget target,

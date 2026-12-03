@@ -41,6 +41,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         // builds a host with small limits instead of making this one unusable.
         Environment.SetEnvironmentVariable("RateLimiting__Auth__PermitLimit", "100000");
         Environment.SetEnvironmentVariable("RateLimiting__Global__PermitLimit", "100000");
+
+        // Photo uploads have their own, tighter budget (RateLimiting:Uploads, 10/minute). The per-account cap
+        // test alone uploads eleven files and the rest a few more, all from the single address this host has.
+        Environment.SetEnvironmentVariable("RateLimiting__Uploads__PermitLimit", "100000");
     }
 
     /// <summary>True when a test database is configured; otherwise integration tests no-op.</summary>

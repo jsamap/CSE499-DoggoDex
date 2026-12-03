@@ -51,11 +51,7 @@ public sealed class MockReviewApi : IReviewApi
 
         lock (gate)
         {
-            var visible = reviews
-                .Where(review => BelongsTo(review, target) && IsVisible(review))
-                .OrderByDescending(review => review.CreatedAt)
-                .ThenBy(review => review.Id)
-                .ToList();
+            var visible = Visible(target);
 
             return Task.FromResult(new PagedResult<ReviewResponse>
             {
@@ -64,6 +60,18 @@ public sealed class MockReviewApi : IReviewApi
                 PageSize = pageSize,
                 TotalCount = visible.Count
             });
+        }
+    }
+
+    public Task<IReadOnlyList<ReviewResponse>> ListAllAsync(
+        ReviewTarget target,
+        CancellationToken cancellationToken = default)
+    {
+        lock (gate)
+        {
+            IReadOnlyList<ReviewResponse> visible = Visible(target);
+
+            return Task.FromResult(visible);
         }
     }
 
@@ -133,6 +141,18 @@ public sealed class MockReviewApi : IReviewApi
     }
 
     private static bool IsDogProfile(MockProfile profile) => profile.Type == MockProfileData.DogType;
+
+    /// <summary>
+    /// The rows this mock lists for <paramref name="target"/>, newest first. Both listing methods go through
+    /// here, so "what is visible" (approved, plus your own pending, never hidden) is answered once.
+    /// Callers hold <see cref="gate"/>.
+    /// </summary>
+    private IReadOnlyList<ReviewResponse> Visible(ReviewTarget target) =>
+        reviews
+            .Where(review => BelongsTo(review, target) && IsVisible(review))
+            .OrderByDescending(review => review.CreatedAt)
+            .ThenBy(review => review.Id)
+            .ToList();
 
     /// <summary>Approved is public; pending is visible to its author; hidden is never visible.</summary>
     private bool IsVisible(ReviewResponse review) => review.ModerationStatus switch

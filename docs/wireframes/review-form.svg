@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 680" width="1000" height="680" role="img"
+     aria-label="Review form: desktop on the left, 375 pixel mobile on the right">
+  <style>
+    .f{fill:#fff;stroke:#333;stroke-width:2}
+    .b{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .c{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .i{fill:#fff;stroke:#374151;stroke-width:1.5}
+    .t{font:12px sans-serif;fill:#111}
+    .s{font:10px sans-serif;fill:#4b5563}
+    .h{font:bold 13px sans-serif;fill:#111}
+    .n{fill:#fff;stroke:#b45309;stroke-width:1.5}
+    .l{stroke:#9ca3af;stroke-width:2}
+  </style>
+
+  <text class="h" x="16" y="22">Review form — /p/{slug}#write-review</text>
+  <text class="s" x="16" y="40">Desktop 1024px+</text>
+
+  <rect class="f" x="16" y="50" width="620" height="570" rx="6"/>
+  <text class="t" x="28" y="80">Write a review</text>
+
+  <rect class="c" x="28" y="94" width="596" height="430" rx="4"/>
+  <text class="s" x="44" y="118">Score each dimension from 1 to 5. Your reviewer type comes from your account.</text>
+
+  <line class="l" x1="44" y1="132" x2="608" y2="132"/>
+  <text class="t" x="44" y="156">Leash manners</text>
+  <rect class="i" x="44" y="164" width="70" height="34" rx="4"/>
+  <text class="s" x="44" y="216">1-5</text>
+
+  <line class="l" x1="44" y1="232" x2="608" y2="232"/>
+  <text class="t" x="44" y="256">Noise control</text>
+  <rect class="i" x="44" y="264" width="70" height="34" rx="4"/>
+
+  <line class="l" x1="44" y1="316" x2="608" y2="316"/>
+  <text class="t" x="44" y="340">Social reactivity</text>
+  <rect class="i" x="44" y="348" width="70" height="34" rx="4"/>
+
+  <line class="l" x1="44" y1="400" x2="608" y2="400"/>
+  <text class="t" x="44" y="424">Owner attentiveness</text>
+  <rect class="i" x="44" y="432" width="70" height="34" rx="4"/>
+
+  <text class="t" x="180" y="456">Cleanliness</text>
+  <rect class="i" x="180" y="464" width="70" height="34" rx="4"/>
+
+  <text class="t" x="44" y="512">Written feedback (optional, 2000 characters)</text>
+
+  <rect class="i" x="28" y="534" width="430" height="46" rx="4"/>
+  <text class="s" x="40" y="562">textarea</text>
+  <rect class="b" x="474" y="534" width="110" height="46" rx="4"/>
+  <text class="t" x="492" y="562">Post review</text>
+
+  <rect class="n" x="28" y="592" width="596" height="24" rx="4"/>
+  <text class="s" x="36" y="609">API message area: "you have already reviewed this dog", a validation error, or 429.</text>
+
+  <text class="s" x="16" y="648">Signed out: the form is replaced by "Sign in to write a review". The profile's own owner never sees it.</text>
+
+  <text class="s" x="672" y="40">375px</text>
+  <rect class="f" x="672" y="50" width="290" height="570" rx="6"/>
+  <text class="t" x="682" y="80">Write a review</text>
+  <rect class="c" x="682" y="94" width="270" height="470" rx="4"/>
+  <text class="s" x="692" y="116">Score each dimension 1-5.</text>
+
+  <text class="t" x="692" y="142">Leash manners</text>
+  <rect class="i" x="692" y="150" width="70" height="34" rx="4"/>
+  <text class="t" x="692" y="212">Noise control</text>
+  <rect class="i" x="692" y="220" width="70" height="34" rx="4"/>
+  <text class="t" x="692" y="282">Social reactivity</text>
+  <rect class="i" x="692" y="290" width="70" height="34" rx="4"/>
+  <text class="t" x="692" y="352">Owner attentiveness</text>
+  <rect class="i" x="692" y="360" width="70" height="34" rx="4"/>
+  <text class="t" x="692" y="422">Cleanliness</text>
+  <rect class="i" x="692" y="430" width="70" height="34" rx="4"/>
+
+  <text class="t" x="692" y="490">Feedback</text>
+  <rect class="i" x="692" y="498" width="250" height="40" rx="4"/>
+  <rect class="b" x="692" y="546" width="120" height="44" rx="4"/>
+  <text class="t" x="704" y="573">Post review</text>
+
+  <text class="s" x="672" y="648">One metric per row: the label and its box stack instead of sitting side by side.</text>
+</svg>

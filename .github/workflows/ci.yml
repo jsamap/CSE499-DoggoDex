@@ -94,13 +94,18 @@ jobs:
           --vulnerable
           --include-transitive
 
+      # No LogFileName: a single dotnet test run executes both test projects in turn, and a fixed file name
+      # makes the second one overwrite the first ("WARNING: Overwriting results file"), so the uploaded
+      # artifact only ever held the last project's results. Left to the logger's default, each project's run
+      # writes its own file (machine name + run start time + TFM, e.g. _Zed_2026-12-03_19_53_11_net10.0.trx),
+      # and TestResults/ ends up with one .trx per project.
       - name: Test
         if: steps.sln.outputs.path != ''
         run: >
           dotnet test "${{ steps.sln.outputs.path }}"
           --configuration Release
           --no-build
-          --logger "trx;LogFileName=test-results.trx"
+          --logger "trx"
           --results-directory ./TestResults
 
       - name: Upload test results

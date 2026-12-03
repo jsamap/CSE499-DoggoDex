@@ -28,7 +28,11 @@ public class RateLimitTests(ApiFactory factory)
         using var limited = WithLimits(authPermit: 2);
 
         using var client = limited.CreateClient();
-        var body = new { Email = "nobody@doggodex.test", Password = "Password1!" };
+
+        // A fresh address every run: since lockout (DOG-9) failures are counted in the database, so a fixed address
+        // would carry two failures into the next run and spend them here — the first attempt below would then be
+        // answered 429 by the lockout rather than 401 by this test's subject, the rate limiter.
+        var body = new { Email = $"throttled-{Guid.NewGuid():N}@doggodex.test", Password = "Password1!" };
 
         // Two attempts fit in the budget: both are answered on their merits (401, wrong credentials).
         for (var attempt = 1; attempt <= 2; attempt++)

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620" role="img"
+     aria-label="Search results: desktop on the left, 375 pixel mobile on the right">
+  <style>
+    .f{fill:#fff;stroke:#333;stroke-width:2}
+    .b{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .c{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .i{fill:#fff;stroke:#374151;stroke-width:1.5}
+    .p{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .t{font:12px sans-serif;fill:#111}
+    .s{font:10px sans-serif;fill:#4b5563}
+    .h{font:bold 13px sans-serif;fill:#111}
+    .l{stroke:#9ca3af;stroke-width:2}
+  </style>
+
+  <text class="h" x="16" y="22">Search results — /search?q=…&amp;type=…&amp;page=N</text>
+  <text class="s" x="16" y="40">Desktop 1024px+</text>
+
+  <rect class="f" x="16" y="50" width="620" height="510" rx="6"/>
+  <rect class="b" x="28" y="62" width="596" height="34" rx="4"/>
+  <text class="t" x="38" y="84">DoggoDex · Search · My profile · Sign out</text>
+
+  <text class="t" x="28" y="122">Find a dog or an owner</text>
+  <rect class="i" x="28" y="132" width="330" height="34" rx="4"/>
+  <text class="t" x="44" y="154">q: "sky"</text>
+  <rect class="i" x="370" y="132" width="150" height="34" rx="4"/>
+  <text class="t" x="382" y="154">type: Any ▾</text>
+  <rect class="b" x="532" y="132" width="90" height="34" rx="4"/>
+  <text class="t" x="550" y="154">Search</text>
+
+  <rect class="c" x="28" y="182" width="596" height="90" rx="4"/>
+  <rect class="p" x="44" y="196" width="64" height="64" rx="4"/>
+  <text class="t" x="120" y="218">Sky · Border collie · 3</text>
+  <text class="s" x="120" y="238">Owner: Zed · Rating 4.6 · 5 reviews</text>
+  <text class="s" x="120" y="256">link → /p/sky</text>
+
+  <rect class="c" x="28" y="282" width="596" height="90" rx="4"/>
+  <rect class="p" x="44" y="296" width="64" height="64" rx="4"/>
+  <text class="t" x="120" y="318">Zed · owner profile</text>
+  <text class="s" x="120" y="338">Rating 4.4 · 9 reviews</text>
+  <text class="s" x="120" y="356">link → /p/zed</text>
+
+  <rect class="c" x="28" y="382" width="596" height="90" rx="4"/>
+  <rect class="p" x="44" y="396" width="64" height="64" rx="4"/>
+  <text class="t" x="120" y="418">Result 3 …</text>
+  <text class="s" x="120" y="438">the list is paged, not infinite</text>
+
+  <line class="l" x1="28" y1="496" x2="624" y2="496"/>
+  <text class="s" x="28" y="516">Page 1 of 3 · 11 results</text>
+  <rect class="b" x="470" y="504" width="70" height="30" rx="4"/>
+  <text class="t" x="484" y="524">Prev</text>
+  <rect class="b" x="550" y="504" width="70" height="30" rx="4"/>
+  <text class="t" x="566" y="524">Next</text>
+
+  <text class="s" x="16" y="590">Photos come from the profile's stored URL; a missing one shows a neutral placeholder, not a broken image.</text>
+
+  <text class="s" x="672" y="40">375px</text>
+  <rect class="f" x="672" y="50" width="290" height="510" rx="6"/>
+  <rect class="b" x="682" y="62" width="270" height="32" rx="4"/>
+  <text class="t" x="690" y="83">DoggoDex</text>
+  <text class="t" x="866" y="83">Menu</text>
+
+  <text class="t" x="682" y="118">Find a dog or an owner</text>
+  <rect class="i" x="682" y="128" width="270" height="34" rx="4"/>
+  <text class="t" x="692" y="150">q: sky</text>
+  <rect class="i" x="682" y="172" width="160" height="34" rx="4"/>
+  <text class="t" x="692" y="194">type: Any ▾</text>
+  <rect class="b" x="682" y="216" width="90" height="44" rx="4"/>
+  <text class="t" x="698" y="243">Search</text>
+
+  <rect class="c" x="682" y="274" width="270" height="100" rx="4"/>
+  <rect class="p" x="692" y="284" width="48" height="48" rx="4"/>
+  <text class="t" x="750" y="302">Sky · 3</text>
+  <text class="s" x="750" y="320">4.6 · 5 reviews</text>
+  <text class="s" x="692" y="354">link → /p/sky</text>
+
+  <rect class="c" x="682" y="386" width="270" height="100" rx="4"/>
+  <rect class="p" x="692" y="396" width="48" height="48" rx="4"/>
+  <text class="t" x="750" y="414">Zed · owner</text>
+  <text class="s" x="750" y="432">4.4 · 9 reviews</text>
+  <text class="s" x="692" y="466">link → /p/zed</text>
+
+  <rect class="b" x="682" y="500" width="80" height="44" rx="4"/>
+  <text class="t" x="700" y="527">Prev</text>
+  <rect class="b" x="774" y="500" width="80" height="44" rx="4"/>
+  <text class="t" x="792" y="527">Next</text>
+  <text class="s" x="672" y="590">The filter row wraps; results keep photo, name and two lines.</text>
+</svg>

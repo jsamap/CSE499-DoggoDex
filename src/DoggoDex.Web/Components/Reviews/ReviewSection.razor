@@ -1,4 +1,5 @@
 @using DoggoDex.Web.Routing
+@using DoggoDex.Shared.Common
 @inject IReviewApi ReviewApi
 @inject NavigationManager Navigation
 
@@ -9,7 +10,11 @@
 
    Paging is URL-driven (?page=N) instead of a click handler: the site renders statically, so @onclick
    never fires, and a page link is bookmarkable and crawlable. Each link re-renders the host page,
-   which reloads this section. *@
+   which reloads this section.
+
+   Sorting (DOG-22) is the same idea: a plain GET form sets ?sort=newest|highest|lowest and the section
+   orders the list the API returned before it cuts the page. Submitting the form goes to the bare path,
+   so a new sort always starts at page 1; every pager link carries the current sort. *@
 <section id="reviews" class="mt-10" aria-labelledby="reviews-heading">
     <h2 id="reviews-heading" class="text-2xl font-bold">Reviews</h2>
 
@@ -46,6 +51,21 @@
     {
         <Card Class="mt-4">
             <ReviewSummary AverageRating="AverageRating" ReviewCount="ReviewCount" Reviews="reviews" />
+
+            <form method="get" action="@FormAction"
+                  class="mt-6 flex flex-wrap items-end gap-3 border-b-2 border-gray-200 pb-4">
+                <label for="review-sort" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                    Sort reviews
+                    <select id="review-sort" name="sort"
+                            class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal">
+                        <option value="newest" selected="@(sort == ReviewSort.Newest)">Newest first</option>
+                        <option value="highest" selected="@(sort == ReviewSort.Highest)">Highest rated first</option>
+                        <option value="lowest" selected="@(sort == ReviewSort.Lowest)">Lowest rated first</option>
+                    </select>
+                </label>
+                <AppButton Type="submit">Apply</AppButton>
+                <p class="text-sm text-gray-600">Showing @ReviewSorting.Label(sort).</p>
+            </form>
 
             <div class="mt-6">
                 @foreach (var review in reviews)
@@ -93,11 +113,31 @@
     private bool loading;
     private string? errorMessage;
 
-    private string PageLink(int target) => PageUrl.SetPage(Navigation.Uri, target);
+    /// <summary>The sort this request asked for, from <c>?sort=</c>. Unknown values mean <see cref="ReviewSort.Newest"/>.</summary>
+    private ReviewSort sort = ReviewSort.Newest;
+
+    /// <summary>
+    /// The current view's path with its sort made canonical: <c>?sort=highest</c> for a real sort, nothing at
+    /// all for the default, and nothing for a value nobody recognises. Pager links are built from this, so they
+    /// carry the visitor's sort and never a stale <c>?sort=</c> typo.
+    /// </summary>
+    private string baseUrl = "/";
+
+    /// <summary>
+    /// Where the sort form posts: the bare path, deliberately without <c>?page=</c>. A GET form adds its own
+    /// fields to the action, so choosing a new order starts at page 1 instead of at a page that may not exist
+    /// in the new order.
+    /// </summary>
+    private string FormAction => PageUrl.PathOf(Navigation.Uri);
+
+    private string PageLink(int target) => PageUrl.SetPage(baseUrl, target);
 
     protected override async Task OnParametersSetAsync()
     {
         page = PageUrl.PageOf(Navigation.Uri);
+        sort = ReviewSorting.Of(Navigation.Uri);
+        baseUrl = PageUrl.Set(PageUrl.PathOf(Navigation.Uri), ReviewSorting.QueryKey, ReviewSorting.ToQuery(sort));
+
         await LoadAsync();
     }
 
@@ -108,11 +148,24 @@
 
         try
         {
-            var result = await ReviewApi.ListAsync(Target, page, PageSize);
+            // The whole list, then the order, then one page: sorting a page at a time would rank the five rows
+            // of page 1 against each other and put the lowest-rated of those above the best review on page 2.
+            var ordered = ReviewSorting.Order(await ReviewApi.ListAllAsync(Target), sort);
 
-            reviews = result.Items;
-            totalCount = result.TotalCount;
-            totalPages = result.TotalPages;
+            // A page size of zero or less would otherwise slice an empty page out of a non-empty list.
+            var size = Math.Max(1, PageSize);
+
+            var slice = new PagedResult<ReviewResponse>
+            {
+                Items = ordered.Skip((page - 1) * size).Take(size).ToList(),
+                Page = page,
+                PageSize = size,
+                TotalCount = ordered.Count
+            };
+
+            reviews = slice.Items;
+            totalCount = slice.TotalCount;
+            totalPages = slice.TotalPages;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {

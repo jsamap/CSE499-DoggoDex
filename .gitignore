@@ -5,6 +5,8 @@
 
 # dotenv files
 .env
+# The checked-in template is documentation, not a secret; it names the variables without values.
+!.env.example
 
 # User-specific files
 *.rsuser

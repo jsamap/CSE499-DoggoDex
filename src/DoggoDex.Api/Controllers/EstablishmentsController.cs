@@ -1,21 +1,28 @@
 using DoggoDex.Api.Auth;
 using DoggoDex.Api.Infrastructure;
 using DoggoDex.Api.Models;
+using DoggoDex.Api.Photos;
 using DoggoDex.Shared.Establishments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace DoggoDex.Api.Controllers;
 
 [ApiController]
 [Route("api/establishments")]
-public class EstablishmentsController(AppDbContext db) : ControllerBase
+public class EstablishmentsController(AppDbContext db, IOptions<PhotoOptions> photoOptions) : ControllerBase
 {
     [HttpPost]
     [Authorize(Policy = Policies.BusinessOnly)]
     public async Task<ActionResult<EstablishmentResponse>> Create(EstablishmentUpsertRequest request)
     {
+        if (RejectForeignPhotoUrl(request.ProfilePhotoUrl) is { } rejected)
+        {
+            return rejected;
+        }
+
         var userId = User.GetUserId();
 
         if (await db.Establishments.AnyAsync(e => e.UserId == userId))
@@ -51,6 +58,11 @@ public class EstablishmentsController(AppDbContext db) : ControllerBase
     [Authorize(Policy = Policies.BusinessOnly)]
     public async Task<ActionResult<EstablishmentResponse>> UpdateMine(EstablishmentUpsertRequest request)
     {
+        if (RejectForeignPhotoUrl(request.ProfilePhotoUrl) is { } rejected)
+        {
+            return rejected;
+        }
+
         var userId = User.GetUserId();
         var entity = await db.Establishments.FirstOrDefaultAsync(e => e.UserId == userId);
         if (entity is null)
@@ -82,4 +94,27 @@ public class EstablishmentsController(AppDbContext db) : ControllerBase
         PerksDescription = e.PerksDescription,
         ProfilePhotoUrl = e.ProfilePhotoUrl
     };
+
+    /// <summary>
+    /// Rejects a <c>ProfilePhotoUrl</c> that is not a photo uploaded here — null when the value is acceptable.
+    /// </summary>
+    /// <remarks>
+    /// A business page renders this value as an <c>&lt;img src&gt;</c>, so anything else — an image on another
+    /// host, a tracking pixel, a <c>javascript:</c> URL — is a field-level 400 rather than something a page will
+    /// later load for every visitor. The web editor no longer offers a text field at all (it uploads through
+    /// <c>POST api/photos</c>), so this only constrains direct API calls. Blank stays allowed: it means "no photo".
+    /// </remarks>
+    private ActionResult? RejectForeignPhotoUrl(string? url)
+    {
+        if (PhotoUrl.IsOurs(url, Request, photoOptions.Value))
+        {
+            return null;
+        }
+
+        ModelState.AddModelError(
+            nameof(EstablishmentUpsertRequest.ProfilePhotoUrl),
+            "Use a photo uploaded from your profile page. A business photo must be one this site stored.");
+
+        return ValidationProblem(ModelState);
+    }
 }

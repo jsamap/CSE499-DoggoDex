@@ -26,6 +26,13 @@ public static class RateLimitingExtensions
     /// <summary>The policy name <see cref="Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute"/> uses.</summary>
     public const string AuthPolicy = "auth";
 
+    /// <summary>
+    /// The policy for photo uploads (DOG-15): stricter than the shared budget because each accepted upload writes
+    /// up to 2 MB into the database, and looser than <see cref="AuthPolicy"/> because choosing a photo and having
+    /// it rejected once or twice is normal use, not an attack.
+    /// </summary>
+    public const string UploadPolicy = "uploads";
+
     /// <summary>Where the limits live, so the docs and the JSON cannot drift apart.</summary>
     public const string SectionName = "RateLimiting";
 
@@ -45,6 +52,10 @@ public static class RateLimitingExtensions
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
             options.AddPolicy(AuthPolicy, Partition($"{SectionName}:Auth", permitLimit: 5, windowSeconds: 60));
+
+            // Ten uploads a minute per address: enough for "that one was too big, that one was a WebP, here is the
+            // right file", and few enough that a script cannot stream gigabytes into a 1 GB database.
+            options.AddPolicy(UploadPolicy, Partition($"{SectionName}:Uploads", permitLimit: 10, windowSeconds: 60));
 
             // Everything else — including the endpoints that are anonymous on purpose — shares one budget
             // per address. /health is exempt: a platform health check is not a client, and throttling it

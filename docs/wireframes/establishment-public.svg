@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" role="img"
+     aria-label="Public business page: desktop on the left, 375 pixel mobile on the right">
+  <style>
+    .f{fill:#fff;stroke:#333;stroke-width:2}
+    .b{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .c{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .p{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .t{font:12px sans-serif;fill:#111}
+    .s{font:10px sans-serif;fill:#4b5563}
+    .h{font:bold 13px sans-serif;fill:#111}
+    .l{stroke:#9ca3af;stroke-width:2}
+  </style>
+
+  <text class="h" x="16" y="22">Public business page — /establishments/{id}</text>
+  <text class="s" x="16" y="40">Desktop 1024px+ (opens for anyone, signed in or not)</text>
+
+  <rect class="f" x="16" y="50" width="620" height="490" rx="6"/>
+  <rect class="b" x="28" y="62" width="596" height="34" rx="4"/>
+  <text class="t" x="38" y="84">DoggoDex · Search · Sign in</text>
+
+  <rect class="p" x="28" y="110" width="96" height="96" rx="6"/>
+  <text class="s" x="140" y="126">ESTABLISHMENT</text>
+  <text class="t" x="140" y="150">The Copper Kettle</text>
+  <text class="s" x="140" y="170">A business in the DoggoDex community.</text>
+  <rect class="b" x="140" y="182" width="140" height="28" rx="4"/>
+  <text class="t" x="152" y="201">Edit this profile (owner only)</text>
+
+  <text class="t" x="28" y="244">Pet policy</text>
+  <rect class="c" x="28" y="256" width="596" height="80" rx="4"/>
+  <line class="l" x1="44" y1="280" x2="560" y2="280"/>
+  <line class="l" x1="44" y1="300" x2="520" y2="300"/>
+  <line class="l" x1="44" y1="320" x2="460" y2="320"/>
+
+  <text class="t" x="28" y="374">Perks for well-reviewed dogs</text>
+  <rect class="c" x="28" y="386" width="596" height="80" rx="4"/>
+  <line class="l" x1="44" y1="410" x2="560" y2="410"/>
+  <line class="l" x1="44" y1="430" x2="500" y2="430"/>
+
+  <rect class="c" x="28" y="486" width="596" height="40" rx="4"/>
+  <text class="s" x="44" y="511">Signed out: "Own this business? Sign in." Signed in: "You're reading this as a visitor."</text>
+
+  <text class="s" x="16" y="572">No reviews: a review cannot target a business yet (docs/KNOWN-GAPS.md). No sign-in is required for this page.</text>
+
+  <text class="s" x="672" y="40">375px</text>
+  <rect class="f" x="672" y="50" width="290" height="490" rx="6"/>
+  <rect class="b" x="682" y="62" width="270" height="32" rx="4"/>
+  <text class="t" x="690" y="83">DoggoDex</text>
+
+  <rect class="p" x="682" y="108" width="72" height="72" rx="6"/>
+  <text class="s" x="764" y="124">ESTABLISHMENT</text>
+  <text class="t" x="764" y="146">The Copper Kettle</text>
+  <text class="s" x="764" y="164">A business in the</text>
+  <text class="s" x="764" y="178">DoggoDex community.</text>
+
+  <text class="t" x="682" y="216">Pet policy</text>
+  <rect class="c" x="682" y="226" width="270" height="90" rx="4"/>
+  <line class="l" x1="692" y1="250" x2="930" y2="250"/>
+  <line class="l" x1="692" y1="270" x2="900" y2="270"/>
+  <line class="l" x1="692" y1="290" x2="860" y2="290"/>
+
+  <text class="t" x="682" y="356">Perks</text>
+  <rect class="c" x="682" y="366" width="270" height="80" rx="4"/>
+  <line class="l" x1="692" y1="390" x2="930" y2="390"/>
+  <line class="l" x1="692" y1="410" x2="880" y2="410"/>
+
+  <rect class="c" x="682" y="464" width="270" height="60" rx="4"/>
+  <text class="s" x="692" y="488">Own this business?</text>
+  <text class="s" x="692" y="506">Sign in…</text>
+  <text class="s" x="672" y="572">Photo and heading stack; the policy lines wrap instead of truncating.</text>
+</svg>
