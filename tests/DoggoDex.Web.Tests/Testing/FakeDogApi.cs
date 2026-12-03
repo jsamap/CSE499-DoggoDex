@@ -24,6 +24,9 @@ internal sealed class FakeDogApi : IDogApi
 
     public string Slug { get; set; } = DefaultSlug;
 
+    /// <summary>The photo the API says this dog has; null is the ordinary "no photo yet" case.</summary>
+    public string? ProfilePhotoUrl { get; set; }
+
     public bool Deleted { get; private set; }
 
     public List<DogUpsertRequest> Creates { get; } = [];
@@ -101,6 +104,7 @@ internal sealed class FakeDogApi : IDogApi
         Age = Age,
         Slug = Slug,
         ShareableId = "def456abc123",
+        ProfilePhotoUrl = ProfilePhotoUrl,
         Owner = new OwnerSummaryResponse
         {
             Id = OwnerId,

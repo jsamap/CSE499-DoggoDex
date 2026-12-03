@@ -1,0 +1,81 @@
+@* The photo field every profile editor uses: the photo the profile shows now (or the fact that there is none), a
+   file input that replaces it, and the limits. Deliberately a file input and nothing else — removing the photo is
+   a form of its own (PhotoRemoveForm), because a form inside a form is not HTML: this field sits inside the
+   editor's save form, and the removal must not be able to re-save the details.
+
+   No JavaScript is involved anywhere; the input posts as multipart/form-data with the form that contains it. *@
+<fieldset class="flex flex-col gap-3">
+    <legend class="text-sm font-semibold text-gray-900">@Label</legend>
+
+    <div class="flex flex-wrap items-center gap-4">
+        @if (HasPhoto)
+        {
+            @* Width and height are given so the row does not jump once the bytes arrive, and lazy loading keeps a
+               photo below the fold off the critical path. *@
+            <img src="@CurrentUrl" alt="@AltText" width="96" height="96" loading="lazy" decoding="async"
+                 class="h-24 w-24 flex-none rounded-xl border-2 border-gray-300 object-cover" />
+        }
+        else
+        {
+            <span aria-hidden="true"
+                  class="flex h-24 w-24 flex-none items-center justify-center rounded-xl border-2 border-dashed border-gray-400 bg-gray-50 text-center text-xs font-semibold text-gray-500">
+                No photo
+            </span>
+        }
+
+        <p class="text-sm text-gray-600">
+            @(HasPhoto
+                ? "This is the photo on your profile now. Choosing another replaces it."
+                : "Adding one is optional, and you can change it whenever you like.")
+        </p>
+    </div>
+
+    <label for="@Id" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+        <span>@(HasPhoto ? "Replace this photo" : "Choose a photo")</span>
+        <input id="@Id" name="@Name" type="file" accept="image/jpeg,image/png"
+               aria-invalid="@(Message is null ? null : "true")"
+               aria-describedby="@DescribedBy"
+               class="min-h-11 w-full rounded-lg border-2 border-gray-400 bg-white p-2 text-base font-normal file:mr-3 file:rounded-md file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:font-semibold file:text-white" />
+    </label>
+
+    @* Always rendered, so the description an assistive technology reads does not appear and disappear. *@
+    <p id="@HintId" class="text-sm text-gray-600">@Hint</p>
+
+    @if (Message is { Length: > 0 } message)
+    {
+        <p id="@ErrorId" role="alert" class="text-sm font-semibold text-red-700">@message</p>
+    }
+</fieldset>
+
+@code {
+    /// <summary>The fieldset's heading: what this photo is of.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "Profile photo";
+
+    /// <summary>The form field the file arrives in — read back with <c>PhotoForm.ChosenFile</c>.</summary>
+    [Parameter] public string Name { get; set; } = PhotoUploads.FieldName;
+
+    /// <summary>The input's id; also the prefix of the hint and error ids it points at.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "photo";
+
+    /// <summary>The photo the profile shows now, or null when it has none.</summary>
+    [Parameter] public string? CurrentUrl { get; set; }
+
+    /// <summary>Alt text for the current photo, describing the subject — never just "photo".</summary>
+    [Parameter] public string AltText { get; set; } = "Profile photo";
+
+    /// <summary>The limits, said once for all three editors.</summary>
+    [Parameter]
+    public string Hint { get; set; } =
+        "A JPEG or a PNG, up to 2 MB. Location data is removed from the photo before it is published.";
+
+    /// <summary>What went wrong with the last attempt, already worded for a person.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    private bool HasPhoto => !string.IsNullOrWhiteSpace(CurrentUrl);
+
+    private string HintId => $"{Id}-hint";
+
+    private string ErrorId => $"{Id}-error";
+
+    private string DescribedBy => Message is null ? HintId : $"{HintId} {ErrorId}";
+}

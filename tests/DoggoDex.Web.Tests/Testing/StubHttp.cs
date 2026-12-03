@@ -11,9 +11,13 @@ namespace DoggoDex.Web.Tests.Testing;
 /// </summary>
 internal sealed class StubHttp : HttpMessageHandler
 {
-    private readonly HttpResponseMessage _response;
+    private readonly HttpResponseMessage _answer;
 
-    public StubHttp(HttpResponseMessage response) => _response = response;
+    private bool _captured;
+    private string? _body;
+    private string? _mediaType;
+
+    public StubHttp(HttpResponseMessage response) => _answer = response;
 
     /// <summary>Every request that reached the client, in order.</summary>
     public List<(HttpMethod Method, Uri? Uri, string? Body)> Requests { get; } = [];
@@ -63,6 +67,31 @@ internal sealed class StubHttp : HttpMessageHandler
 
         Requests.Add((request.Method, request.RequestUri, body));
 
-        return _response;
+        return await AnswerAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A fresh response per request, because the caller disposes what it is given: a client that sends twice — the
+    /// upload and then the delete, say — would otherwise be handed the same, already-disposed, response.
+    /// </summary>
+    private async Task<HttpResponseMessage> AnswerAsync(CancellationToken cancellationToken)
+    {
+        if (!_captured)
+        {
+            _captured = true;
+            _body = _answer.Content is null
+                ? null
+                : await _answer.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            _mediaType = _answer.Content?.Headers.ContentType?.MediaType;
+        }
+
+        var response = new HttpResponseMessage(_answer.StatusCode);
+
+        if (_body is not null)
+        {
+            response.Content = new StringContent(_body, Encoding.UTF8, _mediaType ?? "application/json");
+        }
+
+        return response;
     }
 }

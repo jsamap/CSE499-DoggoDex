@@ -21,6 +21,7 @@ says so.
 | CI triggers | `pull_request: branches: [main]` — a PR whose *base* was not main got no checks at all. | Any pull request; `workflow_dispatch` added; a warn-only dependency audit step. | `.github/workflows/ci.yml` |
 | Account lockout | Nothing beyond the 5/minute limiter: an attacker could keep guessing slowly, forever. | Five consecutive failures lock the normalised e-mail for five minutes (`429` + `Retry-After`), identically for addresses with no account; a success clears the counter; idle rows are swept after a day. | `src/DoggoDex.Api/Auth/LoginAttemptTracker.cs`, `AuthController`, `appsettings.json` (`Auth:Lockout`) |
 | Photo uploads | No upload existed. | Type decided by magic bytes (JPEG/PNG only), 2 MB limit enforced twice, 10 photos per account, EXIF/XMP/text metadata stripped before storage, bytes in PostgreSQL, anonymous `GET` with `nosniff` + ETag, attach/remove ownership-checked. Business photo URLs limited to this API's own origin. | `src/DoggoDex.Api/Photos/*`, `Controllers/PhotosController.cs`, `EstablishmentsController` |
+| Photo uploads from the web | The three editors took a free-text "Photo URL", so a page could point a profile at any origin. | Multipart file input on each save form; the browser posts the bytes to this web app, which uploads them through `IPhotoApi` (antiforgery-protected endpoint, no token in the page) and attaches the returned id. Nothing typed by a user reaches `ProfilePhotoUrl` any more; removal is a separate form. | `src/DoggoDex.Web/Photos/*`, `Api/{IPhotoApi,HttpPhotoApi,MockPhotoApi}.cs`, `Components/Shared/{PhotoField,PhotoRemoveForm}.razor` |
 
 ## Verification actually run
 
@@ -35,6 +36,7 @@ says so.
 | Token algorithm | HS256 accepted; HS512 with the same key, `alg: none`, and a token signed with a different key all answer `401` |
 | Account lockout, live | Five wrong passwords → `401` ×5, then `429` with `Retry-After: 300` for the right password, and the same from an address with no account |
 | Photo metadata stripping, live | A real 771-byte JPEG with a GPS EXIF block uploaded; the stored copy is 633 bytes, byte-identical to the same picture without EXIF, and ImageMagick reads it as a valid 4x4 JPEG. `If-None-Match` answers `304`. |
+| Photo upload from the web UI, live | Real stack (API on :5020, web on :5080, `postgres:16`): the owner, dog and business forms render `enctype="multipart/form-data"` with a single `Photo` file input and no `Photo URL` textbox; posting the owner form stored the details, uploaded the file and attached it (`alt="Photo of …"` rendered, `IMG` served `200 image/jpeg` with `nosniff` and an `ETag`); a text file sent in the same field answered `200` with "Your details were saved, but the photo was not" and uploaded nothing; the separate remove form deleted the photo and the URL then answered `404`. |
 
 Not verified: Render's own proxy behaviour. The forwarded-header and https-redirect ordering is the documented
 arrangement for a TLS-terminating proxy, but this branch was never deployed, so it is reasoning plus a local
@@ -200,7 +202,15 @@ Every violation is the same thing: mock profiles carry `https://images.unsplash.
 in the app's own scripts, styles, fonts, websockets or forms violates the policy, which is the interesting
 result — a policy of this shape is close to enforceable.
 
-**Accepted risk / open question:** in the real app a photo URL is whatever the user typed
+**Accepted risk / open question:** every web editor now uploads a photo (`POST api/photos`, then the attach
+endpoint) instead of taking a typed URL, so a photo that arrives through this app is always this API's own
+`/api/photos/{guid}` and renders under `img-src`. The API itself still accepts an arbitrary `ProfilePhotoUrl` on
+`PUT api/owners/me` and `PUT api/dogs/{id}` (OPEN-ISSUES #1) and the seeder still ships `images.unsplash.com`
+URLs, so the counts above are unchanged: all of them are seed data, none of them come from the new file input.
+Visiting `/profile` and `/p/{slug}` with a photo uploaded through the UI logs **0** violations: the stored URL is
+the API origin `img-src` already allows. The catch is that a stored photo URL is absolute, built by the API from
+`Photos__PublicBaseUrl` or, when that is unset, from the request — a wrong base URL stores a URL that is both
+broken and outside `img-src`; see `docs/DEPLOYMENT.md`.
 
 ## Users, roles and tokens
 
@@ -286,8 +296,9 @@ ConnectionStrings__DefaultConnection='Host=localhost;Port=55500;Database=doggode
 To watch the CSP the way this document did, run the web app (Development, mocks on), open the pages in Chrome
 with DevTools open, and read the `Content Security Policy` warnings in the console.
 
-(`Dog.DogPhotoUrl`, `Establishment.ProfilePhotoUrl`), so an enforced `img-src` would have to allow *any* https
-origin, or the API would have to store an allow-listed host. That is a product and backend decision, recorded
-in `docs/OPEN-ISSUES.md`, not something this pass can decide.
-
-must set `X-Forwarded-Proto`.
+An enforced `img-src` would still have to allow *any* https origin: `PUT api/owners/me` and `PUT api/dogs/{id}`
+store whatever `ProfilePhotoUrl` they are given (`Owner.ProfilePhotoUrl`, `Dog.ProfilePhotoUrl`), and the seeder
+writes third-party URLs into every table. Uploading from the web no longer produces such a URL but does not stop
+one, so enforcing the policy is a backend decision recorded in `docs/OPEN-ISSUES.md` (#1). Nothing in the web
+app's own scripts, styles, fonts, websockets or forms violates the policy; the only directive ever reported is
+`img-src`, and only for seed data.

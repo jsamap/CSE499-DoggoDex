@@ -27,9 +27,9 @@
   <rect class="i" x="44" y="234" width="300" height="32" rx="4"/>
   <text class="t" x="44" y="290">Age (0-30)</text>
   <rect class="i" x="44" y="298" width="120" height="32" rx="4"/>
-  <text class="t" x="44" y="354">Photo URL</text>
+  <text class="t" x="44" y="354">Photo (file)</text>
   <rect class="i" x="44" y="362" width="300" height="32" rx="4"/>
-  <text class="s" x="44" y="410">Free-text today; the upload control is docs/OPEN-ISSUES.md #14.</text>
+  <text class="s" x="44" y="410">A file input on the same form; remove is its own small form.</text>
 
   <rect class="e" x="44" y="420" width="300" height="28" rx="4"/>
   <text class="t" x="52" y="439">Field error line (only when the API objects)</text>
@@ -55,7 +55,7 @@
   <rect class="i" x="692" y="224" width="250" height="34" rx="4"/>
   <text class="t" x="692" y="278">Age</text>
   <rect class="i" x="692" y="286" width="110" height="34" rx="4"/>
-  <text class="t" x="692" y="340">Photo URL</text>
+  <text class="t" x="692" y="340">Photo (file)</text>
   <rect class="i" x="692" y="348" width="250" height="34" rx="4"/>
   <rect class="e" x="692" y="392" width="250" height="28" rx="4"/>
   <text class="t" x="700" y="411">Field error line</text>

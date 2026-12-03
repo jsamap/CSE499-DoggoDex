@@ -13,13 +13,15 @@ Reputation system for dogs and owners based on ratings and reviews.
   highest or lowest rated on a plain GET form (works with scripting off).
 - **Business profiles** — a business publishes its pet policy and perks, gets a public page at
   `/establishments/{id}`, and may use only photos this site stored.
-- **Photos (API)** — `POST api/photos` accepts a JPEG or PNG up to 2 MB, decides the type from the file's magic
+- **Photos** — `POST api/photos` accepts a JPEG or PNG up to 2 MB, decides the type from the file's magic
   bytes, strips EXIF/GPS/XMP/text metadata before storing it in PostgreSQL, and serves it anonymously with
   `nosniff`, an `ETag` and a day of caching. Attach and remove are ownership-checked for owners, dogs and
-  businesses. No page offers an upload control yet — see `docs/OPEN-ISSUES.md` #14.
+  businesses. Every editor — owner, dog and business — uploads through a file input on its own save form
+  (multipart, antiforgery, no scripting needed), shows the stored photo beside the field, and offers removal
+  from a separate form so removing a photo never resubmits the details.
 - **Operations** — `/health` for Render, rate limiting per IP on every endpoint (stricter on the credential
   ones), forwarded-header handling for the proxy, security headers with a report-only CSP, non-root containers,
-  migrations applied at startup, and a full xUnit suite (363 tests) in CI.
+  migrations applied at startup, and a full xUnit suite (425 tests) in CI.
 
 ## Documentation
 

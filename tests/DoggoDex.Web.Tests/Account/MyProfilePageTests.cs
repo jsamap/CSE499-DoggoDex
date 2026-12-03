@@ -74,8 +74,7 @@ public class MyProfilePageTests
             new Dictionary<string, string>
             {
                 ["Name"] = "Ada Lovelace",
-                ["Bio"] = "Two walks a day.",
-                ["ProfilePhotoUrl"] = ""
+                ["Bio"] = "Two walks a day."
             });
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);

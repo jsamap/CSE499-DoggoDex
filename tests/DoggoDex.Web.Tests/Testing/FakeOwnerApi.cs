@@ -70,6 +70,7 @@ internal sealed class FakeOwnerApi : IOwnerApi
     public static OwnerResponse Owner(
         string name = "Ada Lovelace",
         string slug = "ada-lovelace",
+        string? profilePhotoUrl = null,
         params DogSummaryResponse[] dogs) =>
         new()
         {
@@ -79,6 +80,7 @@ internal sealed class FakeOwnerApi : IOwnerApi
             Bio = "Two walks a day.",
             Slug = slug,
             ShareableId = "abc123def456",
+            ProfilePhotoUrl = profilePhotoUrl,
             ReviewCount = 0,
             Dogs = [.. dogs]
         };

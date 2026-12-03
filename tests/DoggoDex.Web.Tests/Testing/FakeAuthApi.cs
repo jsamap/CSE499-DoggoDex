@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using DoggoDex.Shared.Auth;
 using DoggoDex.Shared.Models;
 using DoggoDex.Web.Api;
@@ -77,6 +78,43 @@ internal static class BrowserForms
         };
 
         return await browser.PostAsync(pageUrl, new FormUrlEncodedContent(form)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Submits a form that carries a file, the way a browser does: the fields and the hidden inputs travel as
+    /// <c>multipart/form-data</c> parts, alongside one part named after the input. A form that is not
+    /// <c>enctype="multipart/form-data"</c> would lose the file entirely, which is exactly what a test that only
+    /// checked for the input's presence would miss.
+    /// </summary>
+    /// <param name="fileBytes">The content of the uploaded file. Empty means an untouched file input.</param>
+    public static async Task<HttpResponseMessage> SubmitWithFileAsync(
+        HttpClient browser,
+        string pageUrl,
+        string formName,
+        IReadOnlyDictionary<string, string> fields,
+        string inputName,
+        byte[] fileBytes,
+        string fileName = "photo.png",
+        string contentType = "image/png")
+    {
+        var html = await browser.GetStringAsync(pageUrl).ConfigureAwait(false);
+
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent(AntiforgeryField.HandlerFrom(html, formName)), "_handler" },
+            { new StringContent(AntiforgeryField.From(html)), AntiforgeryField.Name }
+        };
+
+        foreach (var (field, value) in fields)
+        {
+            content.Add(new StringContent(value), field);
+        }
+
+        var file = new ByteArrayContent(fileBytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        content.Add(file, inputName, fileName);
+
+        return await browser.PostAsync(pageUrl, content).ConfigureAwait(false);
     }
 
     /// <summary>

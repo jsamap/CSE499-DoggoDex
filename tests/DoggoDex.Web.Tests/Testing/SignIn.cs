@@ -51,12 +51,14 @@ internal static class SignIn
         FakeAuthApi auth,
         FakeOwnerApi owner,
         FakeDogApi dogs,
-        FakeEstablishmentApi? establishments = null) =>
+        FakeEstablishmentApi? establishments = null,
+        FakePhotoApi? photos = null) =>
         new(services =>
         {
             services.AddSingleton<IAuthApi>(auth);
             services.AddSingleton<IOwnerApi>(owner);
             services.AddSingleton<IDogApi>(dogs);
             services.AddSingleton<IEstablishmentApi>(establishments ?? new FakeEstablishmentApi());
+            services.AddSingleton<IPhotoApi>(photos ?? new FakePhotoApi());
         });
 }

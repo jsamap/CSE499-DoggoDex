@@ -22,11 +22,11 @@
   <text class="t" x="28" y="122">Your profile</text>
 
   <rect class="c" x="28" y="136" width="596" height="180" rx="4"/>
-  <text class="t" x="44" y="160">Name / Bio / Photo URL</text>
+  <text class="t" x="44" y="160">Name / Bio / Photo</text>
   <rect class="i" x="44" y="168" width="240" height="30" rx="4"/>
   <rect class="i" x="44" y="206" width="360" height="30" rx="4"/>
   <rect class="i" x="44" y="244" width="360" height="30" rx="4"/>
-  <text class="s" x="44" y="292">Free-text photo URL today; the upload control is docs/OPEN-ISSUES.md #14.</text>
+  <text class="s" x="44" y="292">A file input on the same form; remove is its own small form.</text>
   <rect class="b" x="420" y="244" width="110" height="30" rx="4"/>
   <text class="t" x="436" y="264">Save</text>
 
@@ -58,7 +58,7 @@
   <rect class="i" x="692" y="160" width="250" height="32" rx="4"/>
   <text class="t" x="692" y="212">Bio</text>
   <rect class="i" x="692" y="220" width="250" height="32" rx="4"/>
-  <text class="t" x="692" y="272">Photo URL</text>
+  <text class="t" x="692" y="272">Photo (file)</text>
   <rect class="i" x="692" y="280" width="250" height="32" rx="4"/>
   <rect class="b" x="692" y="322" width="100" height="28" rx="4"/>
   <text class="t" x="706" y="341">Save</text>
