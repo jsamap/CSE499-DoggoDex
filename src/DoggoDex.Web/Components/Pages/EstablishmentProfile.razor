@@ -1,0 +1,226 @@
+@page "/establishments/{Id:guid}"
+@using DoggoDex.Web.Routing
+@inject IEstablishmentApi EstablishmentApi
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* E1c. The public page of one business: its pet policy and the perks a well-reviewed dog and its owner get.
+   GET api/establishments/{id} is [AllowAnonymous], so this page opens for a visitor who is not signed in —
+   which is the point of it: a business can put the link on a menu, a poster, or a reply to a review. Only the
+   owning business account is offered the editor; everyone else reads. The site renders statically, so every
+   action here is a real link. *@
+<PageTitle>@(establishment?.Name ?? "Business profile") · DoggoDex</PageTitle>
+
+@if (loading)
+{
+    <p class="text-gray-600">Loading this business profile…</p>
+}
+else if (missing)
+{
+    @* Nothing is rendered on purpose: the 404 status stops Blazor writing this page and
+       UseStatusCodePagesWithReExecute renders Components/Pages/NotFound.razor instead (see Profile.razor). *@
+}
+else if (errorMessage is not null)
+{
+    <Card>
+        <p class="font-semibold text-gray-900">We couldn't load this business profile.</p>
+        <p class="mt-1 text-sm text-gray-600">@errorMessage</p>
+        <div class="mt-4 flex flex-wrap gap-3">
+            <AppLink Href="@(PageUrl.Current(Navigation.Uri))" Variant="secondary">Try again</AppLink>
+            <AppLink Href="/search" Variant="secondary">Browse profiles</AppLink>
+        </div>
+    </Card>
+}
+else if (establishment is not null)
+{
+    <article>
+        <header class="flex flex-wrap items-start gap-6">
+            @if (!string.IsNullOrWhiteSpace(establishment.ProfilePhotoUrl))
+            {
+                <img src="@establishment.ProfilePhotoUrl" alt="" width="128" height="128"
+                     class="h-32 w-32 shrink-0 rounded-xl object-cover" />
+            }
+            else
+            {
+                <span class="flex h-32 w-32 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-4xl font-bold text-brand-700"
+                      aria-hidden="true">@Initial</span>
+            }
+
+            <div class="min-w-0">
+                <p class="text-sm font-semibold uppercase tracking-wide text-gray-600">Establishment</p>
+                <h1 class="text-3xl font-extrabold text-gray-900">@establishment.Name</h1>
+                <p class="mt-1 text-gray-700">A business in the DoggoDex community.</p>
+
+                @if (IsOwner)
+                {
+                    <div class="mt-4">
+                        <AppLink Href="/profile#business-profile">Edit this business profile</AppLink>
+                    </div>
+                }
+            </div>
+        </header>
+
+        <section class="mt-8 max-w-3xl" aria-labelledby="policy-heading">
+            <h2 id="policy-heading" class="text-xl font-bold text-gray-900">Pet policy</h2>
+            @if (!string.IsNullOrWhiteSpace(establishment.PetPolicy))
+            {
+                @* pre-line: the policy is written as short lines, and collapsing them would run them together. *@
+                <p class="mt-2 whitespace-pre-line text-gray-800">@establishment.PetPolicy</p>
+            }
+            else
+            {
+                <p class="mt-2 text-gray-600">This business has not described its pet policy yet.</p>
+            }
+        </section>
+
+        <section class="mt-8 max-w-3xl" aria-labelledby="perks-heading">
+            <h2 id="perks-heading" class="text-xl font-bold text-gray-900">Perks for well-reviewed dogs</h2>
+            @if (!string.IsNullOrWhiteSpace(establishment.PerksDescription))
+            {
+                <p class="mt-2 whitespace-pre-line text-gray-800">@establishment.PerksDescription</p>
+            }
+            else
+            {
+                <p class="mt-2 text-gray-600">No perks described yet.</p>
+            }
+        </section>
+
+        @if (IsOwner)
+        {
+            <Card Class="mt-8">
+                <p class="font-semibold text-gray-900">This is your business page</p>
+                <p class="mt-1 text-sm text-gray-600">
+                    What you see above is what a visitor sees. The link is on your account page, ready to share.
+                </p>
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <AppLink Href="/profile#business-profile">Edit your details</AppLink>
+                    <AppLink Href="/profile" Variant="secondary">My profile</AppLink>
+                </div>
+            </Card>
+        }
+        else if (role is null)
+        {
+            @* Signed out. The page itself needs no sign-in — the API endpoint is anonymous — but the editor does,
+               so this is where the sign-in prompt belongs. *@
+            <Card Class="mt-8">
+                <p class="font-semibold text-gray-900">Own this business?</p>
+                <p class="mt-1 text-sm text-gray-600">
+                    Sign in with the business account that created this page to change its pet policy or its perks.
+                </p>
+                <div class="mt-4">
+                    <AppLink Href="@LoginUrl">Sign in</AppLink>
+                </div>
+            </Card>
+        }
+        else
+        {
+            <Card Class="mt-8">
+                <p class="font-semibold text-gray-900">You're reading this page as a visitor</p>
+                <p class="mt-1 text-sm text-gray-600">@ReadOnlyMessage</p>
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <AppLink Href="/search">Find a dog to review</AppLink>
+                    <AppLink Href="/profile" Variant="secondary">My profile</AppLink>
+                </div>
+            </Card>
+        }
+    </article>
+}
+
+@code {
+    private EstablishmentResponse? establishment;
+    private UserRole? role;
+    private Guid? reader;
+    private string? errorMessage;
+    private bool loading;
+    private bool missing;
+
+    /// <summary>The establishment from the route. A GUID, because establishments have no slug yet.</summary>
+    [Parameter] public Guid Id { get; set; }
+
+    /// <summary>
+    /// True only for the business account that owns this page. The API returns the profile's <c>UserId</c>, and
+    /// the cookie carries the same id as its <c>sub</c> claim, so nothing extra has to be asked for to decide
+    /// this — and an Owner, a Community account or another business is simply never offered the editor.
+    /// </summary>
+    private bool IsOwner => role == UserRole.Establishment && reader is { } id && establishment?.UserId == id;
+
+    private string Initial =>
+        string.IsNullOrEmpty(establishment?.Name) ? "?" : establishment.Name[..1].ToUpperInvariant();
+
+    /// <summary>Sign in, then come back to this page — the same shape as every other page that needs an account.</summary>
+    private string LoginUrl => ReturnUrl.Login($"/establishments/{Id}", "required");
+
+    /// <summary>Why a signed-in account that does not own this page cannot edit it.</summary>
+    private string ReadOnlyMessage => role switch
+    {
+        UserRole.Owner =>
+            "A business profile is maintained by the business account that owns it, so there is nothing to edit "
+            + "here on an Owner account.",
+        UserRole.Community =>
+            "A business profile is maintained by the business account that owns it, so there is nothing to edit "
+            + "here on a Community account.",
+        UserRole.Establishment =>
+            "This page belongs to another business. Your own page, with its own pet policy and perks, is on My profile.",
+        _ => "A business profile is maintained by the business account that owns it."
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var httpContext = HttpContextAccessor.HttpContext;
+
+        // Read once, from the cookie: this decides one link, never what the API returns.
+        reader = AuthClaims.SubjectOf(httpContext?.User);
+        role = AuthClaims.RoleOf(httpContext?.User);
+
+        loading = true;
+        errorMessage = null;
+        missing = false;
+
+        try
+        {
+            // A 401 is left to Auth/SignInRedirectMiddleware. It cannot happen on this endpoint — the API marks
+            // GET api/establishments/{id} [AllowAnonymous] — but the client throws it rather than guessing.
+            var answer = await EstablishmentApi.GetAsync(Id);
+
+            switch (answer.Status)
+            {
+                case AccountOutcomeStatus.Saved:
+                    establishment = answer.Value;
+                    break;
+
+                case AccountOutcomeStatus.NotFound:
+                    MarkNotFound();
+                    break;
+
+                default:
+                    errorMessage = answer.Message ?? "The profile service did not answer.";
+                    break;
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            errorMessage = exception is TaskCanceledException
+                ? "The profile service took too long to answer."
+                : "The profile service is unreachable right now.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    /// <summary>
+    /// Answers 404 for an id that does not exist, instead of 200 with a "not found" body: a non-200 status stops
+    /// Blazor writing this page, so UseStatusCodePagesWithReExecute renders NotFound.razor. Best effort — once
+    /// the response has started there is nothing left to set.
+    /// </summary>
+    private void MarkNotFound()
+    {
+        missing = true;
+
+        if (HttpContextAccessor.HttpContext is { Response.HasStarted: false } httpContext)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+}

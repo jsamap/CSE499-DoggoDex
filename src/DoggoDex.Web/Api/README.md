@@ -1,21 +1,24 @@
 # `DoggoDex.Web.Api`
 
-The web app talks to the API through four interfaces — `IProfileApi` (search, one profile), `IReviewApi` (the
-review list and posting), `IOwnerApi` (your owner profile) and `IDogApi` (your dogs) — plus `IAuthApi` for
-sign-in, and picks an implementation from configuration. Every implementation returns the real
-`DoggoDex.Shared` DTOs, so switching between them never touches component code:
+The web app talks to the API through five interfaces — `IProfileApi` (search, one profile), `IReviewApi` (the
+review list and posting), `IOwnerApi` (your owner profile), `IDogApi` (your dogs) and `IEstablishmentApi` (a
+business's own profile and its public page) — plus `IAuthApi` for sign-in, and picks an implementation from
+configuration. Every implementation returns the real `DoggoDex.Shared` DTOs, so switching between them never
+touches component code:
 
 | | mocks | HTTP |
 | --- | --- | --- |
-| Types | `MockProfileApi`, `MockReviewApi` | `HttpProfileApi`, `HttpReviewApi`, `HttpOwnerApi`, `HttpDogApi`, `HttpAuthApi` |
-| Data | seeded in memory (`MockProfileData`, `MockReviewData`) | `/api/search`, `/api/profiles/{slug}`, `/api/reviews`, `/api/owners/*`, `/api/dogs/*` |
+| Types | `MockProfileApi`, `MockReviewApi` | `HttpProfileApi`, `HttpReviewApi`, `HttpOwnerApi`, `HttpDogApi`, `HttpEstablishmentApi`, `HttpAuthApi` |
+| Data | seeded in memory (`MockProfileData`, `MockReviewData`) | `/api/search`, `/api/profiles/{slug}`, `/api/reviews`, `/api/owners/*`, `/api/dogs/*`, `/api/establishments/*` |
 | Needs the API running | no | yes |
-| Needs a JWT | no | yes — everything except `GET api/dogs/{id}` and the two auth endpoints |
+| Needs a JWT | no | yes — everything except `GET api/dogs/{id}`, `GET api/establishments/{id}` and the two auth endpoints |
 
-The account clients (`IOwnerApi`, `IDogApi`) have **no mock**, for the same reason `IAuthApi` has none: a fake
-would store a dog in a list no search result and no public profile can see, which is worse than the honest
-answer. With `Api:UseMocks=true` nobody can sign in either, so `/profile` and `/profile/dogs/*` are unreachable
-in that mode rather than showing something that is not real.
+The account clients (`IOwnerApi`, `IDogApi`, `IEstablishmentApi`) have **no mock**, for the same reason
+`IAuthApi` has none: a fake would store a dog in a list no search result and no public profile can see, which is
+worse than the honest answer. With `Api:UseMocks=true` nobody can sign in either, so `/profile`,
+`/profile/dogs/*` and the business editor are unreachable in that mode rather than showing something that is not
+real — and `/establishments/{id}` is worse still: it is anonymous on the API, so a mock would show a business
+that exists nowhere to a visitor who cannot even be told so.
 
 
 ## One switch, one base address, one token
@@ -143,12 +146,14 @@ what a dead token means for every page.
   the sign-in and registration forms render.
 - `ApiToken.cs` — reads `sub` and `exp` out of a JWT without validating it, so the UI can recognise its own rows
   and the cookie can expire with the token.
-- `ApiServiceCollectionExtensions.cs` — registers `IProfileApi`, `IReviewApi`, `IAuthApi`, `IOwnerApi` and
-  `IDogApi` on one `HttpClient` setup, with mocks behind `Api:UseMocks`.
+- `ApiServiceCollectionExtensions.cs` — registers `IProfileApi`, `IReviewApi`, `IAuthApi`, `IOwnerApi`,
+  `IDogApi` and `IEstablishmentApi` on one `HttpClient` setup, with mocks behind `Api:UseMocks`.
 - `IProfileApi.cs` / `HttpProfileApi.cs` — `SearchAsync(q, type, page, pageSize)` and `GetProfileAsync(slug)`.
   `null` from `GetProfileAsync` is the API's 404; a 401 is `SignInRequiredException`.
 - `IOwnerApi.cs` / `HttpOwnerApi.cs` — `GET api/owners/me`, `POST api/owners`, `PUT api/owners/me`.
 - `IDogApi.cs` / `HttpDogApi.cs` — read one dog, create, update, delete.
+- `IEstablishmentApi.cs` / `HttpEstablishmentApi.cs` — `GET api/establishments/{id}` (anonymous, for the public
+  page), `GET api/establishments/me`, `POST api/establishments` and `PUT api/establishments/me`.
 - `AccountOutcome.cs` — the status + message + per-field errors shape those two return, and the one place a
   `ProblemDetails` body is read.
 - `SignInRequiredException.cs` — the API said 401. Nothing catches it per page any more: `Auth/SignInRedirectMiddleware`

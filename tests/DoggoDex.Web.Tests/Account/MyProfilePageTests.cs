@@ -174,18 +174,22 @@ public class MyProfilePageTests
     }
 
     [Fact]
-    public async Task AnEstablishmentAccount_LearnsThatBusinessProfilesAreNotInTheDirectory()
+    public async Task AnEstablishmentAccount_IsGivenTheBusinessForm_NotTheOwnerOne()
     {
         var auth = new FakeAuthApi();
         var owner = new FakeOwnerApi();
-        using var app = SignIn.App(auth, owner, new FakeDogApi());
+        var establishments = new FakeEstablishmentApi();
+        using var app = SignIn.App(auth, owner, new FakeDogApi(), establishments);
         using var browser = await SignIn.BrowserAsync(app, auth, UserRole.Establishment, "cafe@example.test");
 
         var html = await browser.GetStringAsync("/profile");
 
-        Assert.Contains("You have a business account", html, StringComparison.Ordinal);
-        Assert.Contains("not part of the", html, StringComparison.Ordinal);
-        Assert.Contains("href=\"/search\"", html, StringComparison.Ordinal);
+        // E1c: a business account maintains its own profile (pet policy, perks) on this page.
+        Assert.Contains("Create your business profile", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"PetPolicy\"", html, StringComparison.Ordinal);
+        Assert.Equal(1, establishments.MineReads);
+
+        // Only an Owner has an owner profile and only an Owner has dogs; asking would be a 403.
         Assert.Equal(0, owner.Reads);
     }
 

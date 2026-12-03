@@ -13,15 +13,17 @@ internal static class SignIn
 {
     /// <summary>
     /// Adds the fakes an account-page test needs and returns the app plus a browser that is already signed in
-    /// as <paramref name="role"/>.
+    /// as <paramref name="role"/>. <paramref name="userId"/> is the account's id, for a page that has to
+    /// recognise the rows it owns.
     /// </summary>
     public static async Task<HttpClient> BrowserAsync(
         WebApp app,
         FakeAuthApi auth,
         UserRole role = UserRole.Owner,
-        string email = "owner@example.test")
+        string email = "owner@example.test",
+        Guid? userId = null)
     {
-        auth.LoginResult = FakeAuthApi.SignedIn(DateTimeOffset.UtcNow.AddHours(1), role, email);
+        auth.LoginResult = FakeAuthApi.SignedIn(DateTimeOffset.UtcNow.AddHours(1), role, email, userId);
 
         var browser = app.CreateBrowser();
 
@@ -41,13 +43,20 @@ internal static class SignIn
     }
 
     /// <summary>
-    /// The three fakes an account-page test needs, registered over the real clients.
+    /// The fakes an account-page test needs, registered over the real clients. The establishment client is
+    /// included because /profile and /establishments/{id} both ask it something — even an Owner account's page
+    /// must not reach for it, and registering it is what makes that assertable.
     /// </summary>
-    public static WebApp App(FakeAuthApi auth, FakeOwnerApi owner, FakeDogApi dogs) =>
+    public static WebApp App(
+        FakeAuthApi auth,
+        FakeOwnerApi owner,
+        FakeDogApi dogs,
+        FakeEstablishmentApi? establishments = null) =>
         new(services =>
         {
             services.AddSingleton<IAuthApi>(auth);
             services.AddSingleton<IOwnerApi>(owner);
             services.AddSingleton<IDogApi>(dogs);
+            services.AddSingleton<IEstablishmentApi>(establishments ?? new FakeEstablishmentApi());
         });
 }
