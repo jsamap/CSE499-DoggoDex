@@ -49,7 +49,8 @@ app.UseDoggoDexSecurityHeaders(builder.Configuration, builder.Environment);
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // HSTS and the https redirect are Production-only, and both sit after the forwarded headers above:
+    // HSTS and the https redirect apply everywhere except Development — which is Staging, the environment
+    // render.yaml sets — and both sit after the forwarded headers above:
     // Render has already terminated TLS, so a request that arrived as https must not be redirected again —
     // that is the loop this ordering prevents. In Development neither runs: redirection would send a
     // developer to an https port nothing is listening on, and HSTS would pin it in the browser afterwards.

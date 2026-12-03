@@ -112,7 +112,8 @@ app.UseForwardedHeaders(forwardedHeaders);
 
 app.UseDoggoDexSecurityHeaders();
 
-// Both of these are Production-only on purpose: a developer running the API over http://localhost:5020
+// Both of these apply to every environment except Development — Staging included, which is what render.yaml
+// sets — and are off in Development on purpose: a developer running the API over http://localhost:5020
 // would get a redirect to an https port that is not listening, and HSTS would then pin that scheme in the
 // browser for the whole machine. Note the order — HSTS first, and both after the forwarded headers, so a
 // request Render already terminated as TLS is not redirected again.
