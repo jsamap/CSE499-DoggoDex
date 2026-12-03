@@ -18,8 +18,19 @@ FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 
+# A dedicated unprivileged account, created before the files are handed over so nothing in the image is
+# owned by it except what it needs. The home directory matters: Data Protection writes its key ring to
+# $HOME/.aspnet/DataProtection-Keys, and a user without a writable home makes the app fail on first start
+# (or, worse, fall back to ephemeral keys). Render's $PORT is always above 1024, so an unprivileged bind is
+# enough — and binding a privileged port is exactly what this user must not be able to do.
+RUN groupadd --gid 10001 doggodex \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin doggodex \
+    && chown -R doggodex:doggodex /app
+
 ENV ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
+
+USER doggodex
 
 # Render provides $PORT; fall back to 8080 locally
 CMD ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} exec dotnet DoggoDex.Api.dll"]

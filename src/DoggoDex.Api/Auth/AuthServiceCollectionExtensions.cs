@@ -39,7 +39,13 @@ public static class AuthServiceCollectionExtensions
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.FromMinutes(1),
                     NameClaimType = "name",
-                    RoleClaimType = "role"
+                    RoleClaimType = "role",
+
+                    // Only the algorithm TokenService signs with is accepted. Without this the handler will
+                    // honour any algorithm it has a key for, which is the opening for an "alg" swap — a token
+                    // claiming a different family signed with the same secret, or "none" on a misconfigured
+                    // handler. Pinning it makes that token fail validation instead of being trusted.
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256]
                 };
             });
 

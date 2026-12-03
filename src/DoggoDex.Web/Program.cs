@@ -2,6 +2,7 @@ using DoggoDex.Web.Api;
 using DoggoDex.Web.Auth;
 using DoggoDex.Web.Components;
 using DoggoDex.Web.Routing;
+using DoggoDex.Web.Security;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -42,6 +43,8 @@ forwardedHeaders.KnownIPNetworks.Clear();
 forwardedHeaders.KnownProxies.Clear();
 app.UseForwardedHeaders(forwardedHeaders);
 
+app.UseDoggoDexSecurityHeaders(builder.Configuration, builder.Environment);
+
 // An API 401 becomes a trip to /login?returnUrl=… (Auth/SignInRedirectMiddleware). Registered before the
 // exception handler because it catches an exception the page rendering throws.
 app.UseSignInRedirect();
@@ -50,11 +53,15 @@ app.UseSignInRedirect();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    // HSTS and the https redirect are Production-only, and both sit after the forwarded headers above:
+    // Render has already terminated TLS, so a request that arrived as https must not be redirected again —
+    // that is the loop this ordering prevents. In Development neither runs: redirection would send a
+    // developer to an https port nothing is listening on, and HSTS would pin it in the browser afterwards.
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
 
 // Authentication before authorization, and both before the endpoints that read the user.
 app.UseAuthentication();

@@ -15,7 +15,16 @@ namespace DoggoDex.Tests.Integration;
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     public const string ConnectionStringVariable = "ConnectionStrings__DefaultConnection";
-    private const string SigningKey = "integration-test-signing-key-0123456789abcdef";
+
+    /// <summary>
+    /// The key this factory gives the API. Public because the algorithm tests sign their own tokens with it:
+    /// the point of those tests is that a *valid* signature with the *wrong* algorithm is still refused.
+    /// </summary>
+    public const string SigningKey = "integration-test-signing-key-abcdefghijklmnopqrstuvwxyz0123456789";
+
+    public const string IssuerName = "doggodex-api";
+    public const string AudienceName = "doggodex-web";
+
 
     static ApiFactory()
     {
@@ -25,6 +34,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             Environment.SetEnvironmentVariable("Jwt__Key", SigningKey);
         }
+
+        // The credential endpoints are rate limited per IP (RateLimiting/RateLimitingExtensions.cs) and the
+        // test host has no address, so every request shares one bucket. Left at the shipped 5/minute the
+        // suite would throttle itself; the limiter's own behaviour is covered by RateLimitTests, which
+        // builds a host with small limits instead of making this one unusable.
+        Environment.SetEnvironmentVariable("RateLimiting__Auth__PermitLimit", "100000");
+        Environment.SetEnvironmentVariable("RateLimiting__Global__PermitLimit", "100000");
     }
 
     /// <summary>True when a test database is configured; otherwise integration tests no-op.</summary>

@@ -1,10 +1,14 @@
 name: CI
 
 on:
+  # Any branch, not just main: a pull request is where CI is supposed to catch a problem, and filtering to
+  # `branches: [main]` (which compares against the *base* branch) meant a PR into main was fine but a PR
+  # opened against any other base got no checks at all.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
+  # So a red or cancelled run can be repeated on demand instead of pushing a commit to nudge it.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -78,6 +82,17 @@ jobs:
       - name: Build
         if: steps.sln.outputs.path != ''
         run: dotnet build "${{ steps.sln.outputs.path }}" --configuration Release --no-restore
+
+      # Warn-only on purpose (the one place continue-on-error is allowed in this repo): a NuGet advisory
+      # published overnight must not turn an unrelated pull request red. The findings are recorded by hand
+      # in docs/SECURITY.md, and a step that fails the build teaches people to ignore it.
+      - name: Audit dependencies for known vulnerabilities
+        if: steps.sln.outputs.path != ''
+        continue-on-error: true
+        run: >
+          dotnet list "${{ steps.sln.outputs.path }}" package
+          --vulnerable
+          --include-transitive
 
       - name: Test
         if: steps.sln.outputs.path != ''
