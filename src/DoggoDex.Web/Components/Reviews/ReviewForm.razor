@@ -52,7 +52,7 @@
                 {
                     <div class="mt-2">
                         <RatingInput Metric="metric" Value="@metric.Read(draft)"
-                                     ErrorMessage="@ErrorFor(metric.Key)" />
+                                     ErrorMessage="@ReadableMessage(metric)" />
                     </div>
                 }
 
@@ -151,5 +151,13 @@
 
     private string ErrorFor(string field) =>
         outcome is { IsSuccess: false } ? outcome.ErrorFor(field) : "";
+
+    /// <summary>
+    /// The API's message for a metric, with the property name swapped for the label the form showed. The API
+    /// says "The field LeashManners must be between 1 and 5." — accurate, and useless to a person who filled
+    /// in a row called "Leash manners".
+    /// </summary>
+    private string ReadableMessage(RatingMetric metric) =>
+        ErrorFor(metric.Key).Replace(metric.Key, metric.Label, StringComparison.OrdinalIgnoreCase);
 }
 

@@ -1,7 +1,58 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+@* The landing page. It used to be the Blazor template's "Hello, world!" — replaced in the Sprint 4 bug bash,
+   which is also when the audit found it. Nothing here needs data, so it is the one page that renders the same
+   for a signed-out visitor and a signed-in one, apart from the call to action. *@
+<PageTitle>DoggoDex · dog profiles you can trust</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1 class="text-3xl font-extrabold text-gray-900">DoggoDex</h1>
 
-Welcome to your new app.
+<p class="mt-2 max-w-2xl text-lg text-gray-700">
+    Dog profiles with reviews you can act on: how a dog behaves on the lead, around other dogs, and whether
+    its owner is paying attention. Owners keep a profile for each dog; businesses post what they offer
+    well-behaved visitors.
+</p>
+
+<div class="mt-6 flex flex-wrap gap-3">
+    <AppLink Href="/search">Search profiles</AppLink>
+
+    <AuthorizeView Context="auth">
+        <Authorized>
+            <AppLink Href="/profile" Variant="secondary">My profile</AppLink>
+        </Authorized>
+        <NotAuthorized>
+            <AppLink Href="/register" Variant="secondary">Create an account</AppLink>
+            <AppLink Href="/login" Variant="secondary">Sign in</AppLink>
+        </NotAuthorized>
+    </AuthorizeView>
+</div>
+
+<div class="mt-10 grid gap-4 sm:grid-cols-3">
+    <Card>
+        <h2 class="text-lg font-bold text-gray-900">For dog owners</h2>
+        <p class="mt-1 text-sm text-gray-700">
+            A profile per dog with a photo and a short bio, at an address you can share or put on a collar tag.
+        </p>
+    </Card>
+
+    <Card>
+        <h2 class="text-lg font-bold text-gray-900">For neighbours</h2>
+        <p class="mt-1 text-sm text-gray-700">
+            Score a dog you have met on five dimensions, in under a minute. One review per dog, and yours stays
+            editable.
+        </p>
+    </Card>
+
+    <Card>
+        <h2 class="text-lg font-bold text-gray-900">For businesses</h2>
+        <p class="mt-1 text-sm text-gray-700">
+            Publish a pet policy and the perks a well-reviewed dog earns, on a page that works without a
+            sign-in.
+        </p>
+    </Card>
+</div>
+
+<p class="mt-8 text-sm text-gray-600">
+    Searching and reading profiles needs an account, because a review is stored against the person who wrote
+    it. A business's page is the exception: it opens for anyone, which is what a link on a menu is for.
+</p>
