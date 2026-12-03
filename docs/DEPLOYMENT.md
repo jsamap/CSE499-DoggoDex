@@ -9,11 +9,84 @@
    - Require a pull request before merging (1 approval)
    - Require status checks: "Build & Test" and "Docker images build"
 2. In Render: New > Blueprint > connect the repo > it reads `render.yaml`.
-3. When prompted, leave `ApiBaseUrl` and `Cors__AllowedOrigin` blank on first run.
-4. After the first deploy, copy each service's public URL:
-   - doggodex-web > Environment > `ApiBaseUrl` = API URL
-   - doggodex-api > Environment > `Cors__AllowedOrigin` = Web URL
-5. Check `<api-url>/health` returns Healthy.
+3. **Nothing to type.** Earlier versions of this file asked you to leave `ApiBaseUrl` and `Cors__AllowedOrigin`
+   blank and fill them in after the first deploy. That order could not work: outside Development a missing
+   `ApiBaseUrl` is a startup failure (`Api/ApiConfiguration.cs`), so the web service dies before it binds a
+   port. The blueprint now carries `ApiBaseUrl = https://doggodex-api.onrender.com`, which is the address
+   `render.yaml` asks for, and `Cors__AllowedOrigin` is gone — nothing reads it, because the web service calls
+   the API server-side and no browser request is cross-origin.
+4. If Render appended a suffix to a service name (it does when the name is already taken, e.g.
+   `doggodex-api-4f2a`), the URLs above are wrong. Copy the API's real URL from its Render page and set
+   `ApiBaseUrl` on `doggodex-web`; nothing else needs changing.
+5. Check `<api-url>/health` returns `Healthy` and `<web-url>/` renders, then run the post-deploy checks below.
+
+## Which branch deploys
+`render.yaml` sets `branch: main` and `autoDeploy: true` for both services, so a merge to `main` deploys. To
+deploy a branch that has not been merged, change **Settings > Build & Deploy > Branch** for both services in
+the dashboard — they must point at the same branch, or the web service will talk to an older API.
+
+## Environment variables
+
+Everything the code actually reads. The blueprint sets all of them except the last two.
+
+| Variable | Service | Required | What it decides |
+| --- | --- | --- | --- |
+| `ASPNETCORE_ENVIRONMENT` | both | blueprint: `Staging` | Anything except `Development` gets HSTS, the https redirect, no Swagger, no mocks, `Secure` cookies, and no seeding. |
+| `ConnectionStrings__DefaultConnection` | API | injected from `doggodex-db` | A `postgres://` URL is converted for Npgsql by `Infrastructure/DatabaseUrl.cs`; a normal key/value connection string is passed through unchanged. |
+| `Jwt__Key` | API | generated | Signs every token. Must be ≥32 characters or the API refuses to start — before it touches the database. Regenerating it signs everyone out. |
+| `Jwt__Issuer` / `Jwt__Audience` | API | blueprint (also in `appsettings.json`) | Must match between the API that issues and the API that validates; both services talk to one API, so leave them. |
+| `ApiBaseUrl` | web | **yes** | Where the web service sends every API call. Missing outside Development = startup failure. |
+| `RateLimiting__Auth__PermitLimit` / `__WindowSeconds` | API | optional (5 / 60) | Login and register budget, per client IP. |
+| `RateLimiting__Global__PermitLimit` / `__WindowSeconds` | API | optional (120 / 60) | Everything else, per client IP. |
+| `Seed__Enabled` | API | **must stay unset** | The only way to seed outside Development. See below. |
+| `Api__UseMocks` | web | never set | Development-only mock data source. |
+| `Api__AccessToken` | web | never set | Development-only stand-in for sign-in. The app **refuses to start** outside Development if it is set. |
+
+## Post-deploy checks
+
+Run these against the deployed URLs; all five should match.
+
+```bash
+API=https://doggodex-api.onrender.com
+WEB=https://doggodex-web.onrender.com
+
+curl -s -o /dev/null -w 'health %{http_code}\n' "$API/health"                 # 200
+curl -s "$API/health"; echo                                                     # Healthy
+curl -s -o /dev/null -w 'swagger %{http_code}\n' "$API/swagger/index.html"      # 404
+curl -s -o /dev/null -w 'login %{http_code}\n' -X POST "$API/api/auth/login" \
+     -H 'Content-Type: application/json' \
+     -d '{"email":"nobody@example.com","password":"wrong-password"}'            # 401
+# GET, not HEAD: the pages are not mapped for HEAD (docs/OPEN-ISSUES.md #13).
+curl -s -D - -o /dev/null "$WEB/" | grep -i -e '^HTTP' -e strict-transport -e content-security-policy-  # 200 + HSTS + CSP report-only
+```
+
+The last line only shows `Strict-Transport-Security` over https, which is the point of running it against
+Render rather than a local container: the header is added to a request the app sees as HTTPS.
+
+Then, in a browser: sign up at `/signup`, sign in, create a dog from `/profile/dogs/new`, find it on
+`/search`, open its public page, and review it from a second account. On a **fresh deployment there is no
+demo data** — the first account you create is the first row in the database (see "Seeding").
+
+Free-tier services sleep: the first request after a pause can take 30–60 seconds and looks like a hang.
+
+## Health check
+
+`render.yaml` points the API's health check at `/health`, which answers `Healthy` and nothing else (no
+connection string, no build id, no version).
+
+Render probes that path on the container's own port, so the request arrives as **plain HTTP with no
+`X-Forwarded-Proto`**. Two things make that safe, and the second one is worth knowing when reading the logs:
+
+- the shipped container configures **no HTTPS port**, so `UseHttpsRedirection` has nothing to redirect to and
+  lets plain-HTTP requests through — measured, not assumed: `/api/dogs` over plain HTTP answers `200` in the
+  image;
+- `/health` is **exempt** from the redirect regardless (`Program.cs`), so if a deployment ever does configure
+  `ASPNETCORE_HTTPS_PORT` or binds HTTPS, the probe still answers `200` instead of a `307` to a port nothing is
+  listening on — which Render would read as unhealthy. With a port configured the same image answers `307`
+  for every other path, which is the behaviour being protected.
+
+The web service has no health check path: it either binds its port or it does not, and a missing `ApiBaseUrl`
+stops it at startup rather than serving a broken page.
 
 ## Seeding
 

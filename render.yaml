@@ -19,6 +19,10 @@ services:
     region: oregon
     branch: main
     autoDeploy: true
+    # Probed on the container's port, so it arrives as plain HTTP with no X-Forwarded-Proto. That is harmless
+    # either way — with no HTTPS port configured the redirect does not fire, and when one is configured the API
+    # exempts this path from it (Program.cs) — so the probe always reads 200 rather than a 307 to a port
+    # nothing is listening on.
     healthCheckPath: /health
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
@@ -27,14 +31,18 @@ services:
         fromDatabase:
           name: doggodex-db
           property: connectionString
+      # Render generates this once and keeps it. It must stay ≥32 characters (OptionsValidationException
+      # otherwise) and must not be regenerated after accounts exist, because it signs every token.
       - key: Jwt__Key
         generateValue: true
       - key: Jwt__Issuer
         value: doggodex-api
       - key: Jwt__Audience
         value: doggodex-web
-      - key: Cors__AllowedOrigin
-        sync: false # you type this in the Render dashboard (the Web URL)
+      # No CORS variable on purpose: nothing configures CORS, and nothing needs to. The browser only ever
+      # talks to the web service; the web service calls this API server-side (Api/ApiServiceCollectionExtensions),
+      # so there is no cross-origin request to allow. A Cors__AllowedOrigin key here used to be accepted by the
+      # blueprint and typed into the dashboard while no code read it.
       # Seed:Enabled is deliberately absent, and must stay absent. Seeding is off outside Development, and
       # this blueprint must never opt in: demo rows belong in a throwaway environment. Setting it to true
       # would seed demo data but still no Admin account and no account that accepts the published
@@ -53,5 +61,12 @@ services:
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Staging
+      # Required: outside Development a missing ApiBaseUrl is a startup failure, not a fallback to localhost
+      # (Api/ApiConfiguration.cs). Naming it here is what lets the web service boot on the first deploy instead
+      # of dying before it binds a port. Set explicitly rather than `sync: false`, which left the operator to
+      # fill in a value the service cannot start without.
+      #
+      # If Render appended a suffix to this service's name (because "doggodex-api" was already taken), the real
+      # URL is different: copy it from the API's page and set ApiBaseUrl on this service instead.
       - key: ApiBaseUrl
-        sync: false # you type this in the Render dashboard (the API URL)
+        value: https://doggodex-api.onrender.com

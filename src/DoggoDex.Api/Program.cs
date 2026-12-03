@@ -5,6 +5,7 @@ using DoggoDex.Api.Security;
 using DoggoDex.Api.Services;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -57,6 +58,12 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+// Before the database is touched: a deployment with a missing or too-short Jwt:Key must stop before it
+// applies migrations, not after. ValidateOnStart only runs when the host starts, which is below this block,
+// so a misconfigured boot used to migrate first and die second (docs/QA-platform.md, finding 1). Resolving the
+// options runs the same Validate rule the startup check would.
+_ = app.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
 
 // --- AUTOMATIC MIGRATION & SEEDING ---
 using (var scope = app.Services.CreateScope())
@@ -112,7 +119,15 @@ app.UseDoggoDexSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
-    app.UseHttpsRedirection();
+
+    // The health check is exempt from the redirect on purpose. Render's health checker calls the path
+    // directly on the container's port, so it arrives as plain HTTP with no X-Forwarded-Proto to say
+    // otherwise — and a 307 to an https port nothing is listening on reads as "unhealthy", which fails the
+    // deploy. Every other path keeps the redirect: behind Render's proxy it never fires (the proxy says
+    // https), and on a direct plain-HTTP request it is exactly what should happen.
+    app.UseWhen(
+        context => !context.Request.Path.StartsWithSegments("/health"),
+        branch => branch.UseHttpsRedirection());
 }
 
 // --- ENABLE SWAGGER MIDDLEWARE ---

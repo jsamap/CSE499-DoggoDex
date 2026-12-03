@@ -29,8 +29,19 @@ namespace DoggoDex.Web.Tests.Testing;
 internal sealed class WebApp : WebApplicationFactory<Program>
 {
     private readonly Action<IServiceCollection>? _configureServices;
+    private readonly string _environment;
 
-    public WebApp(Action<IServiceCollection>? configureServices = null) => _configureServices = configureServices;
+    /// <param name="configureServices">Replaces API clients (and anything else) for the test.</param>
+    /// <param name="environment">
+    /// Development by default, because that is where the mocks and a configured <c>Api:AccessToken</c> are
+    /// allowed. A test that cares about a pipeline middleware registered *only* outside Development — the
+    /// exception handler, HSTS — has to ask for <c>Staging</c>, or it tests a pipeline a deployment never runs.
+    /// </param>
+    public WebApp(Action<IServiceCollection>? configureServices = null, string environment = "Development")
+    {
+        _configureServices = configureServices;
+        _environment = environment;
+    }
 
     /// <summary>A client that keeps cookies and does not follow redirects, i.e. what a browser does for a form post.</summary>
     public HttpClient CreateBrowser() => CreateClient(new WebApplicationFactoryClientOptions
@@ -41,7 +52,15 @@ internal sealed class WebApp : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(_environment);
+
+        if (!string.Equals(_environment, "Development", StringComparison.Ordinal))
+        {
+            // The app refuses to start outside Development without a base address (Api/ApiConfiguration), and
+            // every client is replaced by a stub below, so this address is never called.
+            builder.UseSetting("ApiBaseUrl", "http://127.0.0.1:9/");
+        }
+
         builder.ConfigureTestServices(services => _configureServices?.Invoke(services));
     }
 }
