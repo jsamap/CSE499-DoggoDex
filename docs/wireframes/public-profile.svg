@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="1000" height="700" role="img"
+     aria-label="Public profile page with reviews and sorting: desktop on the left, 375 pixel mobile on the right">
+  <style>
+    .f{fill:#fff;stroke:#333;stroke-width:2}
+    .b{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .c{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .i{fill:#fff;stroke:#374151;stroke-width:1.5}
+    .p{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .t{font:12px sans-serif;fill:#111}
+    .s{font:10px sans-serif;fill:#4b5563}
+    .h{font:bold 13px sans-serif;fill:#111}
+    .l{stroke:#9ca3af;stroke-width:2}
+  </style>
+
+  <text class="h" x="16" y="22">Public profile — /p/{slug} (and /profiles/{slug})</text>
+  <text class="s" x="16" y="40">Desktop 1024px+</text>
+
+  <rect class="f" x="16" y="50" width="620" height="590" rx="6"/>
+  <rect class="b" x="28" y="62" width="596" height="34" rx="4"/>
+  <text class="t" x="38" y="84">DoggoDex · Search · My profile</text>
+
+  <rect class="p" x="28" y="110" width="96" height="96" rx="6"/>
+  <text class="t" x="140" y="136">Sky</text>
+  <text class="s" x="140" y="156">Border collie · 3 years · owner Zed</text>
+  <text class="s" x="140" y="174">★ 4.6 average · 5 reviews</text>
+  <rect class="b" x="140" y="186" width="120" height="28" rx="4"/>
+  <text class="t" x="152" y="205">Write a review</text>
+
+  <text class="t" x="28" y="240">Reviews</text>
+  <rect class="c" x="28" y="252" width="596" height="60" rx="4"/>
+  <text class="t" x="44" y="278">Sort reviews</text>
+  <rect class="i" x="120" y="262" width="170" height="34" rx="4"/>
+  <text class="t" x="130" y="284">Newest first ▾</text>
+  <rect class="b" x="300" y="262" width="80" height="34" rx="4"/>
+  <text class="t" x="316" y="284">Apply</text>
+  <text class="s" x="396" y="284">GET form: ?sort=newest|highest|lowest</text>
+
+  <rect class="c" x="28" y="322" width="596" height="86" rx="4"/>
+  <text class="t" x="44" y="346">★★★★☆ 4.0 · Reviewer type: Owner</text>
+  <line class="l" x1="44" y1="360" x2="540" y2="360"/>
+  <text class="s" x="44" y="380">Written feedback …</text>
+  <text class="s" x="44" y="396">5 metric bars: leash, noise, social, owner, cleanliness</text>
+
+  <rect class="c" x="28" y="416" width="596" height="86" rx="4"/>
+  <text class="t" x="44" y="440">★★★★★ 5.0 · Reviewer type: Establishment</text>
+  <line class="l" x1="44" y1="454" x2="500" y2="454"/>
+  <text class="s" x="44" y="474">Written feedback …</text>
+
+  <line class="l" x1="28" y1="522" x2="624" y2="522"/>
+  <text class="s" x="28" y="542">Page 1 of 2 · 5 per page · sort kept in every link</text>
+  <rect class="b" x="470" y="530" width="70" height="30" rx="4"/>
+  <text class="t" x="484" y="550">Prev</text>
+  <rect class="b" x="550" y="530" width="70" height="30" rx="4"/>
+  <text class="t" x="566" y="550">Next</text>
+
+  <rect class="b" x="28" y="576" width="180" height="34" rx="4"/>
+  <text class="t" x="44" y="598">Jump to the review form</text>
+
+  <text class="s" x="16" y="664">Needs a sign-in: the profile API is members-only. A 401 lands on /login?returnUrl=/p/{slug}.</text>
+  <text class="s" x="16" y="682">Unknown slug answers 404 and renders not-found.svg.</text>
+
+  <text class="s" x="672" y="40">375px</text>
+  <rect class="f" x="672" y="50" width="290" height="590" rx="6"/>
+  <rect class="b" x="682" y="62" width="270" height="32" rx="4"/>
+  <text class="t" x="690" y="83">DoggoDex</text>
+
+  <rect class="p" x="682" y="108" width="72" height="72" rx="6"/>
+  <text class="t" x="764" y="130">Sky</text>
+  <text class="s" x="764" y="148">Border collie · 3</text>
+  <text class="s" x="764" y="164">★ 4.6 · 5 reviews</text>
+  <rect class="b" x="682" y="190" width="140" height="44" rx="4"/>
+  <text class="t" x="696" y="217">Write a review</text>
+
+  <text class="t" x="682" y="266">Reviews</text>
+  <rect class="c" x="682" y="276" width="270" height="96" rx="4"/>
+  <text class="t" x="692" y="298">Sort reviews</text>
+  <rect class="i" x="692" y="306" width="160" height="34" rx="4"/>
+  <text class="t" x="700" y="328">Newest first ▾</text>
+  <rect class="b" x="692" y="348" width="80" height="34" rx="4"/>
+  <text class="t" x="706" y="370">Apply</text>
+
+  <rect class="c" x="682" y="384" width="270" height="90" rx="4"/>
+  <text class="t" x="692" y="406">★★★★☆ 4.0 · Owner</text>
+  <line class="l" x1="692" y1="418" x2="930" y2="418"/>
+  <text class="s" x="692" y="438">Written feedback …</text>
+  <text class="s" x="692" y="456">metric lines</text>
+
+  <rect class="c" x="682" y="486" width="270" height="70" rx="4"/>
+  <text class="t" x="692" y="508">★★★★★ 5.0</text>
+  <text class="s" x="692" y="528">Written feedback …</text>
+
+  <rect class="b" x="682" y="570" width="80" height="44" rx="4"/>
+  <text class="t" x="700" y="597">Prev</text>
+  <rect class="b" x="774" y="570" width="80" height="44" rx="4"/>
+  <text class="t" x="792" y="597">Next</text>
+  <text class="s" x="672" y="664">The sort form and the pager wrap under the average; nothing is hidden.</text>
+</svg>

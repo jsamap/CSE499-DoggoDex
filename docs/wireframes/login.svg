@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img"
+     aria-label="Sign-in page: desktop on the left, 375 pixel mobile on the right">
+  <style>
+    .f{fill:#fff;stroke:#333;stroke-width:2}
+    .b{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .i{fill:#fff;stroke:#374151;stroke-width:1.5}
+    .c{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .n{fill:#fff;stroke:#b45309;stroke-width:1.5}
+    .t{font:12px sans-serif;fill:#111}
+    .s{font:10px sans-serif;fill:#4b5563}
+    .h{font:bold 13px sans-serif;fill:#111}
+  </style>
+
+  <text class="h" x="16" y="22">Sign in — /login?returnUrl=…&amp;reason=…</text>
+  <text class="s" x="16" y="40">Desktop 1024px+</text>
+
+  <rect class="f" x="16" y="50" width="620" height="450" rx="6"/>
+  <rect class="b" x="28" y="62" width="596" height="34" rx="4"/>
+  <text class="t" x="38" y="84">DoggoDex</text>
+
+  <text class="t" x="28" y="122">Sign in</text>
+
+  <rect class="n" x="28" y="134" width="596" height="34" rx="4"/>
+  <text class="t" x="40" y="156">Notice: "Your session expired, so you were signed out." (only when ?reason=expired)</text>
+
+  <rect class="c" x="28" y="182" width="596" height="220" rx="4"/>
+  <text class="t" x="44" y="208">E-mail</text>
+  <rect class="i" x="44" y="216" width="360" height="34" rx="4"/>
+  <text class="t" x="44" y="274">Password</text>
+  <rect class="i" x="44" y="282" width="360" height="34" rx="4"/>
+
+  <rect class="b" x="44" y="336" width="100" height="34" rx="4"/>
+  <text class="t" x="62" y="358">Sign in</text>
+  <text class="t" x="160" y="358">No account? Sign up</text>
+
+  <text class="s" x="16" y="500">Three states share this page: the form, "already signed in as …", and "locked, try again in N minutes" (429).</text>
+  <text class="s" x="16" y="518">The token never appears in the page: the cookie is written server-side and is HttpOnly.</text>
+
+  <text class="s" x="672" y="40">375px</text>
+  <rect class="f" x="672" y="50" width="290" height="450" rx="6"/>
+  <rect class="b" x="682" y="62" width="270" height="32" rx="4"/>
+  <text class="t" x="690" y="83">DoggoDex</text>
+
+  <text class="t" x="682" y="118">Sign in</text>
+  <rect class="n" x="682" y="128" width="270" height="44" rx="4"/>
+  <text class="s" x="690" y="146">Notice line wrapping over</text>
+  <text class="s" x="690" y="162">two lines</text>
+
+  <rect class="c" x="682" y="186" width="270" height="230" rx="4"/>
+  <text class="t" x="692" y="210">E-mail</text>
+  <rect class="i" x="692" y="218" width="250" height="34" rx="4"/>
+  <text class="t" x="692" y="274">Password</text>
+  <rect class="i" x="692" y="282" width="250" height="34" rx="4"/>
+  <rect class="b" x="692" y="330" width="100" height="44" rx="4"/>
+  <text class="t" x="707" y="357">Sign in</text>
+
+  <text class="s" x="682" y="440">Sign up link</text>
+  <text class="s" x="672" y="528">The same three states; nothing moves between them.</text>
+</svg>

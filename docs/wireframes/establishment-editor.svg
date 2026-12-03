@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620" role="img"
+     aria-label="Establishment editor: desktop on the left, 375 pixel mobile on the right">
+  <style>
+    .f{fill:#fff;stroke:#333;stroke-width:2}
+    .b{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .c{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .i{fill:#fff;stroke:#374151;stroke-width:1.5}
+    .e{fill:#fff;stroke:#b91c1c;stroke-width:1.5}
+    .t{font:12px sans-serif;fill:#111}
+    .s{font:10px sans-serif;fill:#4b5563}
+    .h{font:bold 13px sans-serif;fill:#111}
+  </style>
+
+  <text class="h" x="16" y="22">Establishment editor — /profile#business-profile</text>
+  <text class="s" x="16" y="40">Desktop 1024px+ (Establishment accounts only)</text>
+
+  <rect class="f" x="16" y="50" width="620" height="510" rx="6"/>
+  <rect class="b" x="28" y="62" width="596" height="34" rx="4"/>
+  <text class="t" x="38" y="84">DoggoDex · My profile · Sign out</text>
+
+  <text class="t" x="28" y="122">Your business profile</text>
+  <rect class="c" x="28" y="136" width="596" height="350" rx="4"/>
+
+  <text class="t" x="44" y="162">Name (required, 150)</text>
+  <rect class="i" x="44" y="170" width="300" height="32" rx="4"/>
+  <text class="t" x="44" y="226">Pet policy (500)</text>
+  <rect class="i" x="44" y="234" width="420" height="46" rx="4"/>
+  <text class="t" x="44" y="306">Perks for well-reviewed dogs (1000)</text>
+  <rect class="i" x="44" y="314" width="420" height="46" rx="4"/>
+
+  <text class="t" x="44" y="386">Photo URL</text>
+  <rect class="i" x="44" y="394" width="340" height="32" rx="4"/>
+  <text class="s" x="44" y="442">Must be blank or this API's /api/photos/{guid} — the API rejects any other host with a field error.</text>
+
+  <rect class="e" x="44" y="450" width="340" height="24" rx="4"/>
+  <text class="s" x="52" y="466">Field error line</text>
+
+  <rect class="b" x="28" y="500" width="120" height="34" rx="4"/>
+  <text class="t" x="46" y="522">Save details</text>
+
+  <text class="s" x="16" y="590">Also on the page: "Share this page" with /establishments/{id}, and a link to view it. A business cannot delete it.</text>
+
+  <text class="s" x="672" y="40">375px</text>
+  <rect class="f" x="672" y="50" width="290" height="510" rx="6"/>
+  <rect class="b" x="682" y="62" width="270" height="32" rx="4"/>
+  <text class="t" x="690" y="83">DoggoDex</text>
+
+  <text class="t" x="682" y="118">Your business profile</text>
+  <rect class="c" x="682" y="130" width="270" height="380" rx="4"/>
+
+  <text class="t" x="692" y="154">Name</text>
+  <rect class="i" x="692" y="162" width="250" height="34" rx="4"/>
+  <text class="t" x="692" y="218">Pet policy</text>
+  <rect class="i" x="692" y="226" width="250" height="46" rx="4"/>
+  <text class="t" x="692" y="296">Perks</text>
+  <rect class="i" x="692" y="304" width="250" height="46" rx="4"/>
+  <text class="t" x="692" y="374">Photo URL</text>
+  <rect class="i" x="692" y="382" width="250" height="34" rx="4"/>
+  <rect class="e" x="692" y="424" width="250" height="24" rx="4"/>
+  <text class="s" x="700" y="440">Field error line</text>
+
+  <rect class="b" x="692" y="458" width="130" height="44" rx="4"/>
+  <text class="t" x="704" y="485">Save details</text>
+
+  <text class="s" x="672" y="590">Share field below; the address wraps rather than scrolling sideways.</text>
+</svg>

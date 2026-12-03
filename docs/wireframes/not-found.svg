@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 460" width="1000" height="460" role="img"
+     aria-label="Not found page: desktop on the left, 375 pixel mobile on the right">
+  <style>
+    .f{fill:#fff;stroke:#333;stroke-width:2}
+    .b{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .c{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .t{font:12px sans-serif;fill:#111}
+    .s{font:10px sans-serif;fill:#4b5563}
+    .h{font:bold 13px sans-serif;fill:#111}
+  </style>
+
+  <text class="h" x="16" y="22">Not found — any unknown route (status 404)</text>
+  <text class="s" x="16" y="40">Desktop 1024px+</text>
+
+  <rect class="f" x="16" y="50" width="620" height="330" rx="6"/>
+  <rect class="b" x="28" y="62" width="596" height="34" rx="4"/>
+  <text class="t" x="38" y="84">DoggoDex · Search · My profile</text>
+
+  <text class="t" x="28" y="140">We couldn't find that page</text>
+  <rect class="c" x="28" y="154" width="596" height="120" rx="4"/>
+  <text class="s" x="44" y="180">The address may be mistyped, or the profile may have been removed.</text>
+  <text class="s" x="44" y="200">Status code: 404, so a monitor and a search engine agree with the visitor.</text>
+  <rect class="b" x="44" y="216" width="140" height="34" rx="4"/>
+  <text class="t" x="60" y="238">Back to search</text>
+  <rect class="b" x="196" y="216" width="100" height="34" rx="4"/>
+  <text class="t" x="216" y="238">Home</text>
+
+  <text class="s" x="16" y="416">Reached by re-executing the request through UseStatusCodePagesWithReExecute, so the URL stays what was asked for.</text>
+
+  <text class="s" x="672" y="40">375px</text>
+  <rect class="f" x="672" y="50" width="290" height="330" rx="6"/>
+  <rect class="b" x="682" y="62" width="270" height="32" rx="4"/>
+  <text class="t" x="690" y="83">DoggoDex</text>
+
+  <text class="t" x="682" y="130">We couldn't find that page</text>
+  <rect class="c" x="682" y="142" width="270" height="170" rx="4"/>
+  <text class="s" x="692" y="168">The address may be mistyped,</text>
+  <text class="s" x="692" y="184">or the profile may have been</text>
+  <text class="s" x="692" y="200">removed.</text>
+  <rect class="b" x="692" y="216" width="140" height="44" rx="4"/>
+  <text class="t" x="706" y="243">Back to search</text>
+  <rect class="b" x="692" y="268" width="100" height="44" rx="4"/>
+  <text class="t" x="712" y="295">Home</text>
+
+  <text class="s" x="672" y="416">Both buttons stack at 375px and stay 44px tall.</text>
+</svg>

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img"
+     aria-label="Landing page: desktop on the left, 375 pixel mobile on the right">
+  <style>
+    .f{fill:#fff;stroke:#333;stroke-width:2}
+    .b{fill:#e5e7eb;stroke:#6b7280;stroke-width:1.5}
+    .c{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .t{font:12px sans-serif;fill:#111}
+    .s{font:10px sans-serif;fill:#4b5563}
+    .h{font:bold 13px sans-serif;fill:#111}
+    .l{stroke:#9ca3af;stroke-width:2}
+  </style>
+
+  <text class="h" x="16" y="22">Landing — /</text>
+  <text class="s" x="16" y="40">Desktop 1024px+</text>
+
+  <rect class="f" x="16" y="50" width="620" height="450" rx="6"/>
+  <rect class="b" x="28" y="62" width="596" height="34" rx="4"/>
+  <text class="t" x="38" y="84">DoggoDex</text>
+  <text class="t" x="440" y="84">Sign in · Sign up</text>
+
+  <rect class="c" x="28" y="108" width="596" height="150" rx="4"/>
+  <text class="t" x="44" y="140">Heading: a reputation system for dogs and owners</text>
+  <line class="l" x1="44" y1="156" x2="420" y2="156"/>
+  <line class="l" x1="44" y1="174" x2="380" y2="174"/>
+  <rect class="b" x="44" y="196" width="120" height="34" rx="4"/>
+  <text class="t" x="60" y="218">Create account</text>
+  <rect class="b" x="176" y="196" width="90" height="34" rx="4"/>
+  <text class="t" x="196" y="218">Sign in</text>
+
+  <rect class="c" x="28" y="270" width="190" height="90" rx="4"/>
+  <text class="t" x="40" y="292">Browse profiles</text>
+  <line class="l" x1="40" y1="308" x2="200" y2="308"/>
+  <line class="l" x1="40" y1="326" x2="170" y2="326"/>
+
+  <rect class="c" x="230" y="270" width="190" height="90" rx="4"/>
+  <text class="t" x="242" y="292">Write a review</text>
+  <line class="l" x1="242" y1="308" x2="400" y2="308"/>
+  <line class="l" x1="242" y1="326" x2="360" y2="326"/>
+
+  <rect class="c" x="432" y="270" width="192" height="90" rx="4"/>
+  <text class="t" x="444" y="292">For businesses</text>
+  <line class="l" x1="444" y1="308" x2="600" y2="308"/>
+  <line class="l" x1="444" y1="326" x2="560" y2="326"/>
+
+  <rect class="b" x="28" y="374" width="596" height="40" rx="4"/>
+  <text class="t" x="44" y="398">Footer: project links</text>
+
+  <text class="s" x="16" y="520">Signed-in visitors see "My profile" and "Sign out" in place of the two buttons.</text>
+
+  <text class="s" x="672" y="40">375px</text>
+  <rect class="f" x="672" y="50" width="290" height="450" rx="6"/>
+  <rect class="b" x="682" y="62" width="270" height="32" rx="4"/>
+  <text class="t" x="690" y="83">DoggoDex</text>
+  <text class="t" x="860" y="83">Menu</text>
+
+  <rect class="c" x="682" y="104" width="270" height="150" rx="4"/>
+  <text class="t" x="692" y="128">Heading</text>
+  <line class="l" x1="692" y1="144" x2="930" y2="144"/>
+  <line class="l" x1="692" y1="162" x2="900" y2="162"/>
+  <line class="l" x1="692" y1="180" x2="860" y2="180"/>
+  <rect class="b" x="692" y="200" width="120" height="36" rx="4"/>
+  <text class="t" x="706" y="223">Create account</text>
+
+  <rect class="c" x="682" y="266" width="270" height="70" rx="4"/>
+  <text class="t" x="692" y="288">Browse profiles</text>
+  <line class="l" x1="692" y1="304" x2="920" y2="304"/>
+
+  <rect class="c" x="682" y="346" width="270" height="70" rx="4"/>
+  <text class="t" x="692" y="368">Write a review</text>
+  <line class="l" x1="692" y1="384" x2="920" y2="384"/>
+
+  <rect class="b" x="682" y="426" width="270" height="36" rx="4"/>
+  <text class="t" x="692" y="449">Footer</text>
+  <text class="s" x="672" y="520">One column; buttons stay 44px tall for a thumb.</text>
+</svg>
