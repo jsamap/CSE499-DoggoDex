@@ -43,23 +43,29 @@ else
                     E-mail
                     <input id="email" name="Email" type="email" value="@email" autocomplete="email"
                            required maxlength="256"
+                           aria-invalid="@(HasError("Email") ? "true" : null)"
+                           aria-describedby="@(HasError("Email") ? "email-error" : null)"
                            class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                 </label>
                 @if (ErrorFor("Email") is { Length: > 0 } emailError)
                 {
-                    <p class="-mt-2 text-sm font-semibold text-red-700">@emailError</p>
+                    <p id="email-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@emailError</p>
                 }
 
                 <label for="password" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                     Password
                     <input id="password" name="Password" type="password" autocomplete="new-password"
                            required minlength="8" maxlength="100"
+                           aria-invalid="@(HasError("Password") ? "true" : null)"
+                           aria-describedby="password-hint@(HasError("Password") ? " password-error" : "")"
                            class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                 </label>
-                <p class="-mt-2 text-sm text-gray-600">8-100 characters, with a lowercase letter and a digit.</p>
+                @* The hint is described-by for every visitor, not just after a failure: it is a rule about
+                   what to type, which is exactly what a screen reader should read out with the field. *@
+                <p id="password-hint" class="-mt-2 text-sm text-gray-600">8-100 characters, with a lowercase letter and a digit.</p>
                 @if (ErrorFor("Password") is { Length: > 0 } passwordError)
                 {
-                    <p class="-mt-2 text-sm font-semibold text-red-700">@passwordError</p>
+                    <p id="password-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@passwordError</p>
                 }
             </div>
 
@@ -85,13 +91,13 @@ else
 
                 @if (ErrorFor("Role") is { Length: > 0 } roleError)
                 {
-                    <p class="mt-2 text-sm font-semibold text-red-700">@roleError</p>
+                    <p id="role-error" role="alert" class="mt-2 text-sm font-semibold text-red-700">@roleError</p>
                 }
             </fieldset>
 
             @if (outcome is { IsSuccess: false })
             {
-                <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                <p role="alert" class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
                     @outcome.Summary
                 </p>
             }
@@ -245,4 +251,7 @@ else
 
     private string ErrorFor(string field) =>
         outcome is { IsSuccess: false } ? outcome.ErrorFor(field) : "";
+
+    /// <summary><c>aria-invalid</c> only when there is something wrong; an always-present attribute says nothing.</summary>
+    private bool HasError(string field) => ErrorFor(field).Length > 0;
 }

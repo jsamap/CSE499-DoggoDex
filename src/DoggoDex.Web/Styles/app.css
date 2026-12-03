@@ -13,3 +13,33 @@ h1:focus {
     outline: none;
 }
 
+/* Keyboard focus is drawn for everything, once, here rather than as a class on every control: a ring that
+   only some components remember is a ring a keyboard user cannot rely on. :focus-visible keeps it off a
+   mouse click while still showing it for Tab, which is the behaviour people expect. The offset keeps the
+   ring clear of a button's own background so it stays visible on the dark brand buttons. */
+:focus-visible {
+    outline: 3px solid var(--color-brand-700);
+    outline-offset: 2px;
+}
+
+/* On the dark buttons the brand outline would sit against a similar colour, so it gets a white ring
+   instead — still 3px, still offset, just legible on both tones. */
+.bg-brand-600:focus-visible,
+.bg-brand-700:focus-visible {
+    outline-color: #ffffff;
+    outline-offset: -4px;
+}
+
+/* Anyone who has asked their system to reduce motion gets no transitions or animation. The app has few, but
+   the disclosure's marker and any hover transition are exactly the kind of thing that causes trouble. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+

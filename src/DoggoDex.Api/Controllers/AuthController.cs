@@ -1,11 +1,13 @@
 using DoggoDex.Api.Auth;
 using DoggoDex.Api.Infrastructure;
 using DoggoDex.Api.Models;
+using DoggoDex.Api.RateLimiting;
 using DoggoDex.Shared.Auth;
 using DoggoDex.Shared.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace DoggoDex.Api.Controllers;
@@ -16,6 +18,7 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, IToke
 {
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingExtensions.AuthPolicy)]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request)
     {
         if (request.Role == UserRole.Admin)
@@ -44,6 +47,7 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, IToke
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingExtensions.AuthPolicy)]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
         var invalid = new ProblemDetails { Title = "Invalid email or password." };

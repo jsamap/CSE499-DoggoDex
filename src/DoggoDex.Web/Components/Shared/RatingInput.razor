@@ -1,8 +1,13 @@
-@* One scored row of the review form: <RatingInput Metric="metric" Value="3" />.
+@* One scored row of the review form: <RatingInput Metric="metric" Value="3" ErrorMessage="…" />.
    Radios rather than a JS widget: the site renders statically, so the browser posts the chosen value
    under the metric's key and the form component reads it back on the server. The five steps come from
-   RatingMetrics.Max, and the label/hint/name all come from the passed RatingMetric. *@
-<fieldset class="border-t-2 border-gray-200 py-4">
+   RatingMetrics.Max, and the label/hint/name all come from the passed RatingMetric.
+
+   The API's own validation message for this metric arrives as ErrorMessage. The fieldset carries it through
+   aria-describedby and flips aria-invalid, because a radio group has no single input to mark. *@
+<fieldset class="border-t-2 border-gray-200 py-4"
+          aria-invalid="@(HasError ? "true" : null)"
+          aria-describedby="@(HasError ? $"{Metric.Key}-error" : null)">
     <legend class="font-semibold text-gray-900">@Metric.Label</legend>
     <p class="text-sm text-gray-600">@Metric.Hint</p>
 
@@ -18,6 +23,11 @@
             </label>
         }
     </div>
+
+    @if (ErrorMessage is { Length: > 0 })
+    {
+        <p id="@($"{Metric.Key}-error")" role="alert" class="mt-2 text-sm font-semibold text-red-700">@ErrorMessage</p>
+    }
 </fieldset>
 
 @code {
@@ -26,4 +36,9 @@
 
     /// <summary>Current score, 0 when nothing has been chosen yet.</summary>
     [Parameter] public int Value { get; set; }
+
+    /// <summary>The API's message for this metric, or empty.</summary>
+    [Parameter] public string? ErrorMessage { get; set; }
+
+    private bool HasError => ErrorMessage is { Length: > 0 };
 }

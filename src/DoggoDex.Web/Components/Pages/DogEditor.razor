@@ -52,7 +52,7 @@ else if (role is not null)
     }
     else if (loading)
     {
-        <p class="mt-6 text-gray-600">Loading…</p>
+        <p role="status" class="mt-6 text-gray-600">Loading…</p>
     }
     else if (needsOwnerProfile)
     {
@@ -89,44 +89,52 @@ else if (role is not null)
                         Name <span aria-hidden="true">*</span>
                         <input id="dog-name" name="Name" type="text" value="@draft.Name"
                                required maxlength="100"
+                               aria-invalid="@(HasError("Name") ? "true" : null)"
+                               aria-describedby="@(HasError("Name") ? "dog-name-error" : null)"
                                class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                     </label>
                     @if (ErrorFor("Name") is { Length: > 0 } nameError)
                     {
-                        <p class="-mt-2 text-sm font-semibold text-red-700">@nameError</p>
+                        <p id="dog-name-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@nameError</p>
                     }
 
                     <label for="dog-breed" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                         Breed (optional)
                         <input id="dog-breed" name="Breed" type="text" value="@draft.Breed" maxlength="100"
                                placeholder="e.g. Siberian Husky"
+                               aria-invalid="@(HasError("Breed") ? "true" : null)"
+                               aria-describedby="@(HasError("Breed") ? "dog-breed-error" : null)"
                                class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                     </label>
                     @if (ErrorFor("Breed") is { Length: > 0 } breedError)
                     {
-                        <p class="-mt-2 text-sm font-semibold text-red-700">@breedError</p>
+                        <p id="dog-breed-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@breedError</p>
                     }
 
                     <label for="dog-age" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                         Age in years (optional)
                         <input id="dog-age" name="Age" type="number" inputmode="numeric" min="0" max="35" step="1"
                                value="@draft.Age"
+                               aria-invalid="@(ageError is { Length: > 0 } ? "true" : null)"
+                               aria-describedby="@(ageError is { Length: > 0 } ? "dog-age-error" : null)"
                                class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                     </label>
                     @if (ageError is { Length: > 0 })
                     {
-                        <p class="-mt-2 text-sm font-semibold text-red-700">@ageError</p>
+                        <p id="dog-age-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@ageError</p>
                     }
 
                     <label for="dog-photo" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                         Photo URL (optional)
                         <input id="dog-photo" name="ProfilePhotoUrl" type="url" value="@draft.ProfilePhotoUrl"
                                maxlength="400" placeholder="https://…"
+                               aria-invalid="@(HasError("ProfilePhotoUrl") ? "true" : null)"
+                               aria-describedby="@(HasError("ProfilePhotoUrl") ? "dog-photo-error" : null)"
                                class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                     </label>
                     @if (ErrorFor("ProfilePhotoUrl") is { Length: > 0 } photoError)
                     {
-                        <p class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
+                        <p id="dog-photo-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
                     }
                 </div>
 
@@ -386,6 +394,9 @@ else if (role is not null)
                 : "The profile service is unreachable right now.");
 
     private string ErrorFor(string field) => saveResult is { IsSuccess: false } ? saveResult.ErrorFor(field) : "";
+
+    /// <summary><c>aria-invalid</c> is emitted only when the field actually has a message.</summary>
+    private bool HasError(string field) => ErrorFor(field).Length > 0;
 
     /// <summary>
     /// Answers 404 for a dog id that does not exist, rather than 200 with an apology. Nothing is rendered in

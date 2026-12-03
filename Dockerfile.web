@@ -39,7 +39,16 @@ FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 
+# Same unprivileged account as the API image (see Dockerfile.api): the web app writes Data Protection keys
+# and the antiforgery tokens derived from them, so it needs a writable home directory, and it never needs a
+# privileged port because Render's $PORT is above 1024.
+RUN groupadd --gid 10001 doggodex \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin doggodex \
+    && chown -R doggodex:doggodex /app
+
 ENV ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
+
+USER doggodex
 
 CMD ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} exec dotnet DoggoDex.Web.dll"]

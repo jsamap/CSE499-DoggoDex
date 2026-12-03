@@ -15,7 +15,16 @@ namespace DoggoDex.Tests.Integration;
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     public const string ConnectionStringVariable = "ConnectionStrings__DefaultConnection";
-    private const string SigningKey = "integration-test-signing-key-0123456789abcdef";
+
+    /// <summary>
+    /// The key this factory gives the API. Public because the algorithm tests sign their own tokens with it:
+    /// the point of those tests is that a *valid* signature with the *wrong* algorithm is still refused.
+    /// </summary>
+    public const string SigningKey = "integration-test-signing-key-abcdefghijklmnopqrstuvwxyz0123456789";
+
+    public const string IssuerName = "doggodex-api";
+    public const string AudienceName = "doggodex-web";
+
 
     static ApiFactory()
     {
@@ -25,6 +34,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             Environment.SetEnvironmentVariable("Jwt__Key", SigningKey);
         }
+
+        // The credential endpoints are rate limited per IP (RateLimiting/RateLimitingExtensions.cs) and the
+        // test host has no address, so every request shares one bucket. Left at the shipped 5/minute the
+        // suite would throttle itself; the limiter's own behaviour is covered by RateLimitTests, which
+        // builds a host with small limits instead of making this one unusable.
+        Environment.SetEnvironmentVariable("RateLimiting__Auth__PermitLimit", "100000");
+        Environment.SetEnvironmentVariable("RateLimiting__Global__PermitLimit", "100000");
     }
 
     /// <summary>True when a test database is configured; otherwise integration tests no-op.</summary>
@@ -36,7 +52,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
     }
 
-    public async Task<HttpClient> CreateAuthenticatedClientAsync(UserRole role = UserRole.Owner)
+    public async Task<HttpClient> CreateAuthenticatedClientAsync(UserRole role = UserRole.Owner) =>
+        (await RegisterAsync(role)).Client;
+
+    /// <summary>
+    /// Registers a throwaway account of <paramref name="role"/>, attaches its token, and hands both back: a
+    /// test that needs the account's id (to own a second profile, or to prove a token is that user's) should
+    /// not have to call <c>/api/auth/me</c> to find out.
+    /// </summary>
+    public async Task<(HttpClient Client, AuthResponse Auth)> RegisterAsync(UserRole role = UserRole.Owner)
     {
         var client = CreateClient();
         var email = $"api-tests-{Guid.NewGuid():N}@doggodex.test";
@@ -53,9 +77,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", auth!.Token);
 
-        return client;
+        return (client, auth);
     }
 }
+
+/// <summary>The parts of RFC 7807 this suite reads back, including the validation shape.</summary>
+public sealed class ApiProblem
+{
+    public int? Status { get; set; }
+    public string? Title { get; set; }
+    public string? Detail { get; set; }
+    public Dictionary<string, string[]>? Errors { get; set; }
+}
+
 
 [CollectionDefinition(ApiCollection.Name)]
 public sealed class ApiCollection : ICollectionFixture<ApiFactory>

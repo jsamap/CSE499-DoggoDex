@@ -53,27 +53,32 @@ else
                     E-mail
                     <input id="email" name="Email" type="email" value="@email" autocomplete="email"
                            required maxlength="256"
+                           aria-invalid="@(HasError("Email") ? "true" : null)"
+                           aria-describedby="@(HasError("Email") ? "email-error" : null)"
                            class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                 </label>
                 @if (ErrorFor("Email") is { Length: > 0 } emailError)
                 {
-                    <p class="-mt-2 text-sm font-semibold text-red-700">@emailError</p>
+                    <p id="email-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@emailError</p>
                 }
 
                 <label for="password" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                     Password
                     <input id="password" name="Password" type="password" autocomplete="current-password"
-                           required class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                           required
+                           aria-invalid="@(HasError("Password") ? "true" : null)"
+                           aria-describedby="@(HasError("Password") ? "password-error" : null)"
+                           class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                 </label>
                 @if (ErrorFor("Password") is { Length: > 0 } passwordError)
                 {
-                    <p class="-mt-2 text-sm font-semibold text-red-700">@passwordError</p>
+                    <p id="password-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@passwordError</p>
                 }
             </div>
 
             @if (outcome is { IsSuccess: false })
             {
-                <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                <p role="alert" class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
                     @outcome.Summary
                 </p>
             }
@@ -229,4 +234,10 @@ else
 
     private string ErrorFor(string field) =>
         outcome is { IsSuccess: false } ? outcome.ErrorFor(field) : "";
+
+    /// <summary>
+    /// Whether <paramref name="field"/> currently has a message, for <c>aria-invalid</c>. Emitted only when it
+    /// is true: an attribute that is always present tells a screen reader nothing.
+    /// </summary>
+    private bool HasError(string field) => ErrorFor(field).Length > 0;
 }

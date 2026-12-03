@@ -141,38 +141,44 @@ else if (email is not null)
                                 Your name <span aria-hidden="true">*</span>
                                 <input id="owner-name" name="Name" type="text" value="@draft.Name"
                                        required maxlength="100" autocomplete="name"
+                                       aria-invalid="@(HasError("Name") ? "true" : null)"
+                                       aria-describedby="@(HasError("Name") ? "owner-name-error" : null)"
                                        class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                             </label>
                             @if (ErrorFor("Name") is { Length: > 0 } nameError)
                             {
-                                <p class="-mt-2 text-sm font-semibold text-red-700">@nameError</p>
+                                <p id="owner-name-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@nameError</p>
                             }
 
                             <label for="owner-bio" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                                 A short bio (optional)
                                 <textarea id="owner-bio" name="Bio" rows="3" maxlength="500"
+                                          aria-invalid="@(HasError("Bio") ? "true" : null)"
+                                          aria-describedby="@(HasError("Bio") ? "owner-bio-error" : null)"
                                           class="rounded-lg border-2 border-gray-400 bg-white p-3 text-base font-normal">@draft.Bio</textarea>
                             </label>
                             @if (ErrorFor("Bio") is { Length: > 0 } bioError)
                             {
-                                <p class="-mt-2 text-sm font-semibold text-red-700">@bioError</p>
+                                <p id="owner-bio-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@bioError</p>
                             }
 
                             <label for="owner-photo" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                                 Photo URL (optional)
                                 <input id="owner-photo" name="ProfilePhotoUrl" type="url" value="@draft.ProfilePhotoUrl"
                                        maxlength="400" placeholder="https://…"
+                                       aria-invalid="@(HasError("ProfilePhotoUrl") ? "true" : null)"
+                                       aria-describedby="@(HasError("ProfilePhotoUrl") ? "owner-photo-error" : null)"
                                        class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
                             </label>
                             @if (ErrorFor("ProfilePhotoUrl") is { Length: > 0 } photoError)
                             {
-                                <p class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
+                                <p id="owner-photo-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
                             }
                         </div>
 
                         @if (saveResult is { IsSuccess: false, Message: { Length: > 0 } message })
                         {
-                            <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                            <p role="alert" class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
                                 @message
                             </p>
                         }
@@ -274,40 +280,46 @@ else if (email is not null)
                                 <span>Business name <span aria-hidden="true">*</span></span>
                                 <input id="business-name" name="Name" type="text" value="@establishmentDraft.Name"
                                        required maxlength="150" autocomplete="organization"
+                                       aria-invalid="@(EstablishmentHasError("Name") ? "true" : null)"
+                                       aria-describedby="business-name-hint@(EstablishmentHasError("Name") ? " business-name-error" : "")"
                                        class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
-                                <span class="text-sm font-normal text-gray-600">Up to 150 characters.</span>
+                                <span id="business-name-hint" class="text-sm font-normal text-gray-600">Up to 150 characters.</span>
                             </label>
                             @if (EstablishmentErrorFor("Name") is { Length: > 0 } nameError)
                             {
-                                <p class="-mt-2 text-sm font-semibold text-red-700">@nameError</p>
+                                <p id="business-name-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@nameError</p>
                             }
 
                             <label for="business-policy" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                                 Pet policy
                                 <textarea id="business-policy" name="PetPolicy" rows="4" maxlength="500"
                                           placeholder="Dogs welcome on the terrace, water bowls at the counter, leads on indoors."
+                                          aria-invalid="@(EstablishmentHasError("PetPolicy") ? "true" : null)"
+                                          aria-describedby="business-policy-hint@(EstablishmentHasError("PetPolicy") ? " business-policy-error" : "")"
                                           class="rounded-lg border-2 border-gray-400 bg-white p-3 text-base font-normal">@establishmentDraft.PetPolicy</textarea>
-                                <span class="text-sm font-normal text-gray-600">
+                                <span id="business-policy-hint" class="text-sm font-normal text-gray-600">
                                     Up to 500 characters. Say where dogs may go, and what you ask of their owners.
                                 </span>
                             </label>
                             @if (EstablishmentErrorFor("PetPolicy") is { Length: > 0 } policyError)
                             {
-                                <p class="-mt-2 text-sm font-semibold text-red-700">@policyError</p>
+                                <p id="business-policy-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@policyError</p>
                             }
 
                             <label for="business-perks" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
                                 Perks for well-reviewed dogs
                                 <textarea id="business-perks" name="PerksDescription" rows="5" maxlength="1000"
                                           placeholder="A free pup cup for a dog whose owner leaves a review that mentions you."
+                                          aria-invalid="@(EstablishmentHasError("PerksDescription") ? "true" : null)"
+                                          aria-describedby="business-perks-hint@(EstablishmentHasError("PerksDescription") ? " business-perks-error" : "")"
                                           class="rounded-lg border-2 border-gray-400 bg-white p-3 text-base font-normal">@establishmentDraft.PerksDescription</textarea>
-                                <span class="text-sm font-normal text-gray-600">
+                                <span id="business-perks-hint" class="text-sm font-normal text-gray-600">
                                     Up to 1000 characters. This is what a well-reviewed dog and its owner get.
                                 </span>
                             </label>
                             @if (EstablishmentErrorFor("PerksDescription") is { Length: > 0 } perksError)
                             {
-                                <p class="-mt-2 text-sm font-semibold text-red-700">@perksError</p>
+                                <p id="business-perks-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@perksError</p>
                             }
 
                             <label for="business-photo" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
@@ -315,18 +327,20 @@ else if (email is not null)
                                 <input id="business-photo" name="ProfilePhotoUrl" type="url"
                                        value="@establishmentDraft.ProfilePhotoUrl" maxlength="500"
                                        placeholder="https://…"
+                                       aria-invalid="@(EstablishmentHasError("ProfilePhotoUrl") ? "true" : null)"
+                                       aria-describedby="business-photo-hint@(EstablishmentHasError("ProfilePhotoUrl") ? " business-photo-error" : "")"
                                        class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
-                                <span class="text-sm font-normal text-gray-600">Up to 500 characters.</span>
+                                <span id="business-photo-hint" class="text-sm font-normal text-gray-600">Up to 500 characters.</span>
                             </label>
                             @if (EstablishmentErrorFor("ProfilePhotoUrl") is { Length: > 0 } photoError)
                             {
-                                <p class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
+                                <p id="business-photo-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
                             }
                         </div>
 
                         @if (establishmentSave is { IsSuccess: false, Message: { Length: > 0 } saveMessage })
                         {
-                            <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                            <p role="alert" class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
                                 @saveMessage
                             </p>
                         }
@@ -548,6 +562,13 @@ else if (email is not null)
     }
 
     private string ErrorFor(string field) => saveResult is { IsSuccess: false } ? saveResult.ErrorFor(field) : "";
+
+    /// <summary><c>aria-invalid</c> is emitted only when the field actually has a message.</summary>
+    private bool HasError(string field) => ErrorFor(field).Length > 0;
+
+    /// <summary>The same, for the business form, whose outcome is <c>establishmentSave</c>.</summary>
+    private bool EstablishmentHasError(string field) =>
+        EstablishmentErrorFor(field).Length > 0;
 
     // ---------------------------------------------------------------------------------------------------
     // E1c: the business profile. A separate load, draft and save from the owner half above, because the two
