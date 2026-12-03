@@ -18,6 +18,7 @@ public class AuthController(
     AppDbContext db,
     IPasswordHasher<User> hasher,
     ITokenService tokens,
+    IRefreshTokenService refreshTokens,
     LoginAttemptTracker attempts) : ControllerBase
 {
     [HttpPost("register")]
@@ -46,7 +47,7 @@ public class AuthController(
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
-        return Ok(BuildResponse(user));
+        return Ok(await BuildResponseAsync(user));
     }
 
     [HttpPost("login")]
@@ -89,7 +90,46 @@ public class AuthController(
         // A successful sign-in proves the owner is present, so the failures stop counting.
         await attempts.ClearAsync(email, HttpContext.RequestAborted);
 
-        return Ok(BuildResponse(user));
+        return Ok(await BuildResponseAsync(user));
+    }
+
+    /// <summary>
+    /// <c>POST api/auth/refresh</c> (DOG-9): exchanges a valid refresh token for a new access token <b>and</b> a new
+    /// refresh token. The old one is revoked in the same transaction, so it cannot be used twice.
+    /// </summary>
+    /// <remarks>
+    /// Unknown, expired, revoked and already-rotated tokens all get the same <c>401</c> with the same body: the
+    /// caller learns only that this session is over, not why. The lockout and the algorithm pin are untouched —
+    /// nothing here accepts a password or validates a JWT.
+    /// </remarks>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingExtensions.RefreshPolicy)]
+    public async Task<ActionResult<AuthResponse>> Refresh(RefreshTokenRequest request)
+    {
+        var rotated = await refreshTokens.RotateAsync(request.RefreshToken, HttpContext.RequestAborted);
+
+        return rotated is null
+            ? SessionOver()
+            : Ok(await BuildResponseAsync(rotated.User, rotated.Token));
+    }
+
+    /// <summary>
+    /// <c>POST api/auth/logout</c> (DOG-9): revokes the refresh token, which is the part a client cannot do itself.
+    /// </summary>
+    /// <remarks>
+    /// <c>204</c> for an unknown, expired or already-revoked token as well as for a live one: signing out asks to
+    /// end a session, and telling a caller whether the token it holds was real would answer a question it has no
+    /// reason to ask. It also makes a retried sign-out harmless.
+    /// </remarks>
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingExtensions.RefreshPolicy)]
+    public async Task<IActionResult> Logout(RefreshTokenRequest request)
+    {
+        await refreshTokens.RevokeAsync(request.RefreshToken, HttpContext.RequestAborted);
+
+        return NoContent();
     }
 
     [HttpGet("me")]
@@ -102,11 +142,37 @@ public class AuthController(
         return user is null ? Unauthorized() : Ok(ToInfo(user));
     }
 
-    private AuthResponse BuildResponse(User user)
+    /// <summary>
+    /// The one answer for a signed-in client: an access token and a refresh token. <paramref name="replacement"/>
+    /// is the token a rotation already produced, so a refresh does not issue two.
+    /// </summary>
+    private async Task<AuthResponse> BuildResponseAsync(User user, IssuedRefreshToken? replacement = null)
     {
         var (token, expires) = tokens.CreateToken(user, user.Role);
-        return new AuthResponse { Token = token, ExpiresAtUtc = expires, User = ToInfo(user) };
+        var refresh = replacement ?? await refreshTokens.IssueAsync(user, HttpContext.RequestAborted);
+
+        return new AuthResponse
+        {
+            Token = token,
+            ExpiresAtUtc = expires,
+
+            // Additive fields: the older two are unchanged, so a client that knows nothing about refresh still works.
+            RefreshToken = refresh.Token,
+            RefreshExpiresAtUtc = refresh.ExpiresAtUtc,
+            User = ToInfo(user)
+        };
     }
+
+    /// <summary>
+    /// The single answer for every unusable refresh token — unknown, expired, revoked or already rotated. Same
+    /// status, same words, no detail: a caller must not be able to probe which of those it was holding.
+    /// </summary>
+    private ActionResult SessionOver() =>
+        Unauthorized(new ProblemDetails
+        {
+            Title = "That session has expired.",
+            Detail = "Sign in again to continue."
+        });
 
     /// <summary>
     /// 429 with a <c>Retry-After</c>, which is what makes the lock something a client can obey instead of a wall

@@ -25,12 +25,17 @@ public static class AuthCookie
     public static readonly TimeSpan FallbackLifetime = TimeSpan.FromHours(12);
 
     /// <summary>
-    /// When the session ends: the JWT's own <c>exp</c>. <see cref="AuthResponse.ExpiresAtUtc"/> is the same
-    /// instant rounded to seconds by the token writer, so it is the fallback for a token that cannot be read.
-    /// A session must never outlive its token, or the browser would hold a cookie whose API calls all 401.
+    /// When the session ends (DOG-9): the refresh token's own expiry, because that is the last moment the session
+    /// can be renewed. A cookie that died with the access token would sign everybody out every fifteen minutes.
     /// </summary>
+    /// <remarks>
+    /// The fallbacks are unchanged and in the same order: the JWT's <c>exp</c> (which the token writer rounded to
+    /// seconds), then <see cref="AuthResponse.ExpiresAtUtc"/>, then <see cref="FallbackLifetime"/>. So a response
+    /// carrying no refresh token still produces exactly the cookie it used to.
+    /// </remarks>
     public static DateTimeOffset ExpiresAt(AuthResponse response) =>
-        ApiToken.ExpiresAtUtc(response.Token)
+        AsUtc(response.RefreshExpiresAtUtc)
+        ?? ApiToken.ExpiresAtUtc(response.Token)
         ?? AsUtc(response.ExpiresAtUtc)
         ?? DateTimeOffset.UtcNow.Add(FallbackLifetime);
 

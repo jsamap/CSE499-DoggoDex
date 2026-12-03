@@ -45,6 +45,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         // Photo uploads have their own, tighter budget (RateLimiting:Uploads, 10/minute). The per-account cap
         // test alone uploads eleven files and the rest a few more, all from the single address this host has.
         Environment.SetEnvironmentVariable("RateLimiting__Uploads__PermitLimit", "100000");
+
+        // Session renewal (RateLimiting:Refresh, 30/minute) is exercised repeatedly by the refresh-token tests,
+        // which rotate several times each — all from the one address this host has.
+        Environment.SetEnvironmentVariable("RateLimiting__Refresh__PermitLimit", "100000");
     }
 
     /// <summary>True when a test database is configured; otherwise integration tests no-op.</summary>

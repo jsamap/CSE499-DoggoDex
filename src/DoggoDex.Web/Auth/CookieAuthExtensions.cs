@@ -1,5 +1,6 @@
 using DoggoDex.Web.Api;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace DoggoDex.Web.Auth;
 
@@ -77,8 +78,23 @@ public static class CookieAuthExtensions
         // AddHttpContextAccessor is idempotent, so a host that only calls this one still works.
         services.AddHttpContextAccessor();
 
+        // DOG-9: the renewal machinery. The coordinator is a singleton because it is the shared state that makes
+        // "one refresh per session" true across concurrent requests; the middleware reads the clock through
+        // TimeProvider so its window can be tested without sleeping. TryAdd means a host that already registered a
+        // clock (the API does, for the lockout) keeps its own.
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<RefreshCoordinator>();
+
         return services;
     }
+
+    /// <summary>
+    /// Renews a session whose access token is expired or about to be (DOG-9). Place it after
+    /// <c>UseAuthentication</c> — it needs <see cref="HttpContext.User"/> — and before anything that can start a
+    /// response.
+    /// </summary>
+    public static IApplicationBuilder UseTokenRefresh(this IApplicationBuilder app) =>
+        app.UseMiddleware<TokenRefreshMiddleware>();
 
     /// <summary>
     /// Sends an API 401 to the sign-in page instead of letting it escape as a 500.

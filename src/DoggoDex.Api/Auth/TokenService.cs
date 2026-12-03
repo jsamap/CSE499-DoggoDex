@@ -13,12 +13,12 @@ public interface ITokenService
     (string Token, DateTime ExpiresAtUtc) CreateToken(User user, UserRole role);
 }
 
-public class TokenService(IOptions<JwtOptions> options) : ITokenService
+public class TokenService(IOptions<JwtOptions> options, TimeProvider clock) : ITokenService
 {
     public (string Token, DateTime ExpiresAtUtc) CreateToken(User user, UserRole role)
     {
         var o = options.Value;
-        var expires = DateTime.UtcNow.AddMinutes(o.ExpiryMinutes);
+        var expires = clock.GetUtcNow().UtcDateTime.AddMinutes(o.ExpiryMinutes);
 
         var descriptor = new SecurityTokenDescriptor
         {

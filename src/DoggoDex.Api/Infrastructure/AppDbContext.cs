@@ -21,6 +21,9 @@ public class AppDbContext : DbContext
     /// <summary>Failed sign-ins per e-mail address (DOG-9), including addresses with no account.</summary>
     public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
 
+    /// <summary>Issued refresh tokens (DOG-9): hash only, never the raw value. See <see cref="Auth.RefreshTokenService"/>.</summary>
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -165,6 +168,31 @@ public class AppDbContext : DbContext
 
             // Stale rows are swept by UpdatedAt.
             entity.HasIndex(a => a.UpdatedAt);
+        });
+
+        // --- REFRESH TOKEN (DOG-9) ---
+        // A new table only: nothing here alters or drops an existing one. The row holds a SHA-256 hash, never the
+        // token itself, and the only foreign key is to Users with a cascade — no account, no sessions.
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+
+            entity.Property(t => t.TokenHash).IsRequired().HasMaxLength(RefreshTokenService.HashBytes);
+            entity.Property(t => t.CreatedAt).IsRequired();
+            entity.Property(t => t.ExpiresAt).IsRequired();
+
+            // Every validation looks the token up by hash; unique because two rows with one hash would be two
+            // live sessions for one token, which is exactly what rotation exists to prevent.
+            entity.HasIndex(t => t.TokenHash).IsUnique();
+
+            // The sweep deletes by expiry, and revocation looks rows up by owner.
+            entity.HasIndex(t => t.ExpiresAt);
+            entity.HasIndex(t => t.UserId);
+
+            entity.HasOne<User>()
+                  .WithMany()
+                  .HasForeignKey(t => t.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
