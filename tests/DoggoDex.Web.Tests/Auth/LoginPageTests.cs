@@ -104,9 +104,13 @@ public class LoginPageTests
         Assert.NotNull(cookie.Expires);
         Assert.Equal(expiresAt.ToUnixTimeSeconds(), cookie.Expires!.Value.ToUnixTimeSeconds());
 
-        // The token itself never reaches the page.
+        // The token itself never reaches the page — asserted as a JWT shape, not as the letters "eyJ". The nav's
+        // antiforgery field is a long random base64 blob, and one run in a few hundred happens to contain those
+        // three characters: a literal check fails on a page that is perfectly fine (see the same assertion in
+        // Account/MyProfilePageTests).
         var html = await (await browser.GetAsync("/search")).Content.ReadAsStringAsync();
-        Assert.DoesNotContain("eyJ", html, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.", html);
+        Assert.DoesNotContain("Bearer ", html, StringComparison.Ordinal);
     }
 
     [Theory]

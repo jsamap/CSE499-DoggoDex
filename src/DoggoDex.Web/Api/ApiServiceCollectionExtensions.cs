@@ -55,6 +55,13 @@ public static class ApiServiceCollectionExtensions
         services.AddHttpClient<IDogApi, HttpDogApi>(Configure)
             .AddHttpMessageHandler<BearerTokenHandler>();
 
+        // The business profile: the editor on /profile and the public /establishments/{id} page. No mock either,
+        // and here the argument is even stronger — the public page is anonymous on the API, so a mock would show
+        // a business that exists nowhere, to a visitor who is not signed in and therefore cannot be told so.
+        services.AddHttpClient<IEstablishmentApi, HttpEstablishmentApi>(Configure)
+            .AddHttpMessageHandler<BearerTokenHandler>();
+
+
 
         if (useMocks)
         {

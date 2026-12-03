@@ -1,12 +1,16 @@
 @page "/profile"
 @using DoggoDex.Shared.Profiles
 @inject IOwnerApi OwnerApi
+@inject IEstablishmentApi EstablishmentApi
+@inject NavigationManager Navigation
 @inject IHttpContextAccessor HttpContextAccessor
 
 @* E1b. The signed-in account's own page: who you are, your owner profile, and the dogs on it.
    Registering only creates a login — POST /api/owners is what publishes an owner profile, so the first visit
    here is where a new Owner actually becomes part of the directory. Everything is a plain form post (the site
-   renders statically, so there is no circuit for @onclick) and the API's rules are the ones that decide. *@
+   renders statically, so there is no circuit for @onclick) and the API's rules are the ones that decide.
+   E1c adds the business half: an Establishment account creates and edits its pet policy and perks here, with
+   the same create-then-edit rule (POST /api/establishments, then PUT /api/establishments/me). *@
 <PageTitle>My profile · DoggoDex</PageTitle>
 
 @if (leaving)
@@ -200,24 +204,156 @@ else if (email is not null)
 
     else if (role == UserRole.Establishment)
     {
-        @* A business account cannot own dogs, and its own profile is a different resource (POST
-           api/establishments) that neither search nor the public pages read yet. Rather than a form that stores
-           something nobody can find, the page says what the account is for and where to go. *@
-        <Card Class="mt-6">
-            <h2 class="text-xl font-bold text-gray-900">You have a business account</h2>
-            <p class="mt-2 text-gray-700">
-                Business accounts review the places and dogs they visit, and their reviews are published as a
-                business reviewer. There is nothing to fill in on this page yet.
-            </p>
-            <p class="mt-2 text-gray-700">
-                Dog profiles belong to Owner accounts, and a business profile of your own is not part of the
-                directory yet — so there is nothing here to edit for now.
-            </p>
-            <div class="mt-4 flex flex-wrap gap-3">
-                <AppLink Href="/search">Find a dog to review</AppLink>
-                <AppLink Href="/" Variant="secondary">Home</AppLink>
-            </div>
-        </Card>
+        @* E1c (Requirement 7). A business account cannot own dogs; what it owns is an establishment profile —
+           name, pet policy, and the perks a well-reviewed dog and its owner get. POST api/establishments
+           publishes it the first time, PUT api/establishments/me edits it afterwards, and the heading says
+           which one the button will do. *@
+        @if (establishmentLoading)
+        {
+            <p class="mt-6 text-gray-600">Loading your business profile…</p>
+        }
+        else if (establishment is null
+                 || establishment.Status is AccountOutcomeStatus.Saved or AccountOutcomeStatus.NotFound)
+        {
+            @if (establishment?.Status == AccountOutcomeStatus.Saved && establishment.Value is { } saved)
+            {
+                <Card Class="mt-6">
+                    <h2 class="text-xl font-bold text-gray-900">Your public page</h2>
+                    <p class="mt-1 text-gray-700">
+                        This is the page to put on a menu, a poster or a reply: anyone with the link can open it,
+                        signed in or not. It shows your pet policy and your perks.
+                    </p>
+
+                    @* A read-only field rather than a copy button: the site renders statically, so there is no
+                       clipboard API to call. The whole address is one tap to select, and the link beside it
+                       opens the page. *@
+                    <div class="mt-4 flex flex-col gap-1.5">
+                        <label for="establishment-share" class="text-sm font-semibold text-gray-900">Share this page</label>
+                        <input id="establishment-share" type="text" readonly value="@EstablishmentUrl"
+                               class="min-h-11 w-full rounded-lg border-2 border-gray-400 bg-gray-50 px-3 text-base text-gray-900" />
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <AppLink Href="@EstablishmentPath">Open your public page</AppLink>
+                        <AppLink Href="/search" Variant="secondary">Find a dog to review</AppLink>
+                    </div>
+                </Card>
+            }
+
+            <section id="business-profile" class="mt-8" aria-labelledby="business-heading">
+                <h2 id="business-heading" class="text-xl font-bold text-gray-900">
+                    @(establishment?.Status == AccountOutcomeStatus.Saved
+                        ? "Edit your business profile"
+                        : "Create your business profile")
+                </h2>
+
+                @if (establishment?.Status == AccountOutcomeStatus.Saved)
+                {
+                    <p class="mt-1 text-gray-700">
+                        These details are public: they appear on your page. Change them whenever your policy does.
+                    </p>
+                }
+                else
+                {
+                    <p class="mt-1 text-gray-700">
+                        Your account exists, but it has no business profile yet — which is why there was no page to
+                        share. Creating one publishes your pet policy and your perks.
+                    </p>
+                }
+
+                @* One form for both states, exactly like the owner form above, and plain form fields rather than
+                   InputText components: the page is rendered statically, so nothing here can hold state between
+                   requests — the values come back from the posted form (ReadPostedEstablishmentAsync). *@
+                <EditForm Model="establishmentDraft" OnValidSubmit="SaveEstablishmentAsync"
+                          FormName="save-establishment" class="mt-3">
+                    <Card>
+                        <div class="flex flex-col gap-4">
+                            <label for="business-name" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                                @* One span, not a bare text node plus an asterisk: a flex column turns each of
+                                   those into its own item, which pushed the "*" onto a line of its own. *@
+                                <span>Business name <span aria-hidden="true">*</span></span>
+                                <input id="business-name" name="Name" type="text" value="@establishmentDraft.Name"
+                                       required maxlength="150" autocomplete="organization"
+                                       class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                                <span class="text-sm font-normal text-gray-600">Up to 150 characters.</span>
+                            </label>
+                            @if (EstablishmentErrorFor("Name") is { Length: > 0 } nameError)
+                            {
+                                <p class="-mt-2 text-sm font-semibold text-red-700">@nameError</p>
+                            }
+
+                            <label for="business-policy" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                                Pet policy
+                                <textarea id="business-policy" name="PetPolicy" rows="4" maxlength="500"
+                                          placeholder="Dogs welcome on the terrace, water bowls at the counter, leads on indoors."
+                                          class="rounded-lg border-2 border-gray-400 bg-white p-3 text-base font-normal">@establishmentDraft.PetPolicy</textarea>
+                                <span class="text-sm font-normal text-gray-600">
+                                    Up to 500 characters. Say where dogs may go, and what you ask of their owners.
+                                </span>
+                            </label>
+                            @if (EstablishmentErrorFor("PetPolicy") is { Length: > 0 } policyError)
+                            {
+                                <p class="-mt-2 text-sm font-semibold text-red-700">@policyError</p>
+                            }
+
+                            <label for="business-perks" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                                Perks for well-reviewed dogs
+                                <textarea id="business-perks" name="PerksDescription" rows="5" maxlength="1000"
+                                          placeholder="A free pup cup for a dog whose owner leaves a review that mentions you."
+                                          class="rounded-lg border-2 border-gray-400 bg-white p-3 text-base font-normal">@establishmentDraft.PerksDescription</textarea>
+                                <span class="text-sm font-normal text-gray-600">
+                                    Up to 1000 characters. This is what a well-reviewed dog and its owner get.
+                                </span>
+                            </label>
+                            @if (EstablishmentErrorFor("PerksDescription") is { Length: > 0 } perksError)
+                            {
+                                <p class="-mt-2 text-sm font-semibold text-red-700">@perksError</p>
+                            }
+
+                            <label for="business-photo" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
+                                Photo URL (optional)
+                                <input id="business-photo" name="ProfilePhotoUrl" type="url"
+                                       value="@establishmentDraft.ProfilePhotoUrl" maxlength="500"
+                                       placeholder="https://…"
+                                       class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
+                                <span class="text-sm font-normal text-gray-600">Up to 500 characters.</span>
+                            </label>
+                            @if (EstablishmentErrorFor("ProfilePhotoUrl") is { Length: > 0 } photoError)
+                            {
+                                <p class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
+                            }
+                        </div>
+
+                        @if (establishmentSave is { IsSuccess: false, Message: { Length: > 0 } saveMessage })
+                        {
+                            <p class="mt-4 rounded-lg border-2 border-amber-500 p-3 text-sm font-semibold text-amber-700">
+                                @saveMessage
+                            </p>
+                        }
+
+                        <div class="mt-6 flex flex-wrap items-center gap-4">
+                            <AppButton Type="submit">
+                                @(establishment?.Status == AccountOutcomeStatus.Saved
+                                    ? "Save changes"
+                                    : "Create business profile")
+                            </AppButton>
+                            <p class="text-sm text-gray-600">You can change these at any time.</p>
+                        </div>
+                    </Card>
+                </EditForm>
+            </section>
+        }
+        else
+        {
+            <Card Class="mt-6">
+                <p class="font-semibold text-gray-900">We couldn't load your business profile.</p>
+                <p class="mt-1 text-sm text-gray-600">@(establishment?.Message ?? "The profile service did not answer.")</p>
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <AppLink Href="/profile" Variant="secondary">Try again</AppLink>
+                    <AppLink Href="/search" Variant="secondary">Browse profiles</AppLink>
+                </div>
+            </Card>
+        }
     }
     else if (role == UserRole.Community)
     {
@@ -254,13 +390,18 @@ else if (email is not null)
 
 @code {
     private readonly OwnerUpsertRequest draft = new();
+    private readonly EstablishmentUpsertRequest establishmentDraft = new();
 
     private AccountOutcome<OwnerResponse>? owner;
     private AccountOutcome<OwnerResponse>? saveResult;
+    private AccountOutcome<EstablishmentResponse>? establishment;
+    private AccountOutcome<EstablishmentResponse>? establishmentSave;
     private UserRole? role;
     private string? email;
     private bool loading;
     private bool leaving;
+    private bool establishmentLoading;
+    private bool postedEstablishment;
 
     private string SignInUrl => "/login?returnUrl=%2Fprofile&reason=required";
 
@@ -291,8 +432,15 @@ else if (email is not null)
             return;
         }
 
-        // Only an Owner can have an owner profile; asking for one with any other role is a 403 by design, so
-        // the other roles never make the call.
+        // Only an Owner can have an owner profile and only a business account can have an establishment one;
+        // asking for either with any other role is a 403 by design, so those accounts never make the call.
+        if (role == UserRole.Establishment)
+        {
+            await LoadEstablishmentAsync();
+
+            return;
+        }
+
         if (role != UserRole.Owner)
         {
             return;
@@ -400,6 +548,161 @@ else if (email is not null)
     }
 
     private string ErrorFor(string field) => saveResult is { IsSuccess: false } ? saveResult.ErrorFor(field) : "";
+
+    // ---------------------------------------------------------------------------------------------------
+    // E1c: the business profile. A separate load, draft and save from the owner half above, because the two
+    // are different resources with different fields and different API rules.
+    // ---------------------------------------------------------------------------------------------------
+
+    private string EstablishmentErrorFor(string field) =>
+        establishmentSave is { IsSuccess: false } ? establishmentSave.ErrorFor(field) : "";
+
+    /// <summary>Where this business's public page lives. A GUID, because establishments have no slug yet.</summary>
+    private string EstablishmentPath => $"/establishments/{establishment?.Value?.Id}";
+
+    /// <summary>
+    /// The same address, absolute, for the read-only "share this page" field. Built from the request's base URI
+    /// rather than from configuration, so a preview deployment shares its own host.
+    /// </summary>
+    private string EstablishmentUrl => $"{Navigation.BaseUri.TrimEnd('/')}{EstablishmentPath}";
+
+    /// <summary>
+    /// What <c>GET api/establishments/me</c> answers, plus whatever the visitor just posted. A 404 is the normal
+    /// first-visit state of a business account — the login exists, the profile does not.
+    /// </summary>
+    private async Task LoadEstablishmentAsync()
+    {
+        await ReadPostedEstablishmentAsync();
+
+        establishmentLoading = true;
+
+        try
+        {
+            establishment = await EstablishmentApi.GetMineAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            establishment = new AccountOutcome<EstablishmentResponse>(
+                AccountOutcomeStatus.Unavailable,
+                Message: UnreachableMessage(exception));
+        }
+        finally
+        {
+            establishmentLoading = false;
+        }
+
+        // The form shows what the API already has — unless the visitor just typed something, because a rejected
+        // save must not lose their input.
+        if (!postedEstablishment && establishment is { Status: AccountOutcomeStatus.Saved, Value: { } existing })
+        {
+            establishmentDraft.Name = existing.Name;
+            establishmentDraft.PetPolicy = existing.PetPolicy;
+            establishmentDraft.PerksDescription = existing.PerksDescription;
+            establishmentDraft.ProfilePhotoUrl = existing.ProfilePhotoUrl;
+        }
+    }
+
+    /// <summary>Fills <see cref="establishmentDraft"/> from this request's business form body.</summary>
+    private async Task ReadPostedEstablishmentAsync()
+    {
+        var request = HttpContextAccessor.HttpContext?.Request;
+
+        if (request is null || !HttpMethods.IsPost(request.Method) || !request.HasFormContentType)
+        {
+            return;
+        }
+
+        var form = await request.ReadFormAsync();
+
+        postedEstablishment = true;
+
+        establishmentDraft.Name = form["Name"].ToString().Trim();
+        establishmentDraft.PetPolicy = Trimmed(form["PetPolicy"]);
+        establishmentDraft.PerksDescription = Trimmed(form["PerksDescription"]);
+        establishmentDraft.ProfilePhotoUrl = Trimmed(form["ProfilePhotoUrl"]);
+    }
+
+    private async Task SaveEstablishmentAsync()
+    {
+        establishmentSave = null;
+
+        // Checked before the round trip: the API would answer 400 for the same reasons, but this puts the
+        // message on the field the visitor typed into instead of at the bottom of the form.
+        if (EstablishmentProblem() is { } rejected)
+        {
+            establishmentSave = rejected;
+
+            return;
+        }
+
+        var existing = establishment?.Status == AccountOutcomeStatus.Saved;
+
+        try
+        {
+            establishmentSave = existing
+                ? await EstablishmentApi.UpdateAsync(establishmentDraft)
+                : await EstablishmentApi.CreateAsync(establishmentDraft);
+
+            if (establishmentSave.IsSuccess)
+            {
+                // Post/redirect/get, so a reload does not re-post the form.
+                leaving = AuthRedirect.Try(HttpContextAccessor.HttpContext, "/profile");
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            establishmentSave = new AccountOutcome<EstablishmentResponse>(
+                AccountOutcomeStatus.Unavailable,
+                Message: UnreachableMessage(exception));
+        }
+    }
+
+    /// <summary>
+    /// The limits the API puts on <see cref="EstablishmentUpsertRequest"/> — Name required and at most 150,
+    /// PetPolicy 500, PerksDescription 1000, ProfilePhotoUrl 500 — checked once, here, under the API's own field
+    /// names so a message lands on the field the API would have rejected.
+    /// </summary>
+    private AccountOutcome<EstablishmentResponse>? EstablishmentProblem()
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (string.IsNullOrWhiteSpace(establishmentDraft.Name))
+        {
+            errors["Name"] = ["Enter the name of your business."];
+        }
+        else if (establishmentDraft.Name.Length > 150)
+        {
+            errors["Name"] = ["Keep the business name to 150 characters or fewer."];
+        }
+
+        if (establishmentDraft.PetPolicy is { Length: > 500 })
+        {
+            errors["PetPolicy"] = ["Keep the pet policy to 500 characters or fewer."];
+        }
+
+        if (establishmentDraft.PerksDescription is { Length: > 1000 })
+        {
+            errors["PerksDescription"] = ["Keep the perks to 1000 characters or fewer."];
+        }
+
+        if (establishmentDraft.ProfilePhotoUrl is { Length: > 500 })
+        {
+            errors["ProfilePhotoUrl"] = ["Keep the photo URL to 500 characters or fewer."];
+        }
+
+        return errors.Count == 0
+            ? null
+            : new AccountOutcome<EstablishmentResponse>(
+                AccountOutcomeStatus.Invalid,
+                Message: "Some of the details need attention.",
+                Errors: errors);
+    }
+
+    /// <summary>One wording for "the API did not answer", used by both halves of this page.</summary>
+    private static string UnreachableMessage(Exception exception) =>
+        exception is TaskCanceledException
+            ? "The profile service took too long to answer."
+            : "The profile service is unreachable right now.";
 
     private static string PublicPath(string slug) => $"/p/{Uri.EscapeDataString(slug)}";
 

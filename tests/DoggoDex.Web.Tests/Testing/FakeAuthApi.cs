@@ -33,17 +33,26 @@ internal sealed class FakeAuthApi : IAuthApi
         return Task.FromResult(RegisterResult);
     }
 
-    /// <summary>A successful answer carrying a token that expires at <paramref name="expiresAtUtc"/>.</summary>
+    /// <summary>
+    /// A successful answer carrying a token that expires at <paramref name="expiresAtUtc"/>. The token's
+    /// <c>sub</c> and <see cref="UserInfo.Id"/> are the same id, as the API's own login makes them, so a page that
+    /// recognises "its own" rows can be tested against an account whose id the test chose.
+    /// </summary>
     public static AuthOutcome SignedIn(
         DateTimeOffset expiresAtUtc,
         UserRole role = UserRole.Owner,
-        string email = "owner@example.test") =>
-        new(AuthStatus.SignedIn, new AuthResponse
+        string email = "owner@example.test",
+        Guid? userId = null)
+    {
+        var id = userId ?? Guid.NewGuid();
+
+        return new(AuthStatus.SignedIn, new AuthResponse
         {
-            Token = TestJwt.WithExpiry(expiresAtUtc, Guid.NewGuid(), role.ToString(), email),
+            Token = TestJwt.WithExpiry(expiresAtUtc, id, role.ToString(), email),
             ExpiresAtUtc = expiresAtUtc.UtcDateTime,
-            User = new UserInfo { Id = Guid.NewGuid(), Email = email, Role = role }
+            User = new UserInfo { Id = id, Email = email, Role = role }
         });
+    }
 }
 
 /// <summary>
