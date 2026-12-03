@@ -85,6 +85,16 @@ one account for five minutes at a time. That is the usual trade for lockout (the
 address *and* IP, weakens it against a distributed attacker), and five minutes is short enough that a real user
 sees a wait rather than a lockout. The account is never modified, so no data is lost.
 
+**The two defences interact.** The credential limiter ships at 5 requests per minute per IP, and it answers before
+the lockout ever sees the request — so a single client, from one address, within one minute, cannot reach five
+failures: it is throttled at the fifth request. The lockout is therefore reachable in exactly the cases that matter
+(a slow attack spread across minutes, a rotating set of addresses, a botnet) and, in practice, five deliberately
+wrong passwords from one place in quick succession show the *limiter's* `429` first. Both answers carry
+`Retry-After`; only the lockout's survives a new address, because it is keyed by e-mail and not by client. Verified
+live with the limiter raised: five `401`s, then `429` with `Retry-After: 300`. Tighten
+`Auth:Lockout:MaxFailures`, loosen the limiter, or accept the ordering — but know which of the two a support
+report is describing.
+
 ## Photos (DOG-15)
 
 An upload is treated as hostile until proven otherwise.
