@@ -22,6 +22,28 @@ namespace DoggoDex.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("DoggoDex.Api.Auth.LoginAttempt", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Email");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.ToTable("LoginAttempts");
+                });
+
             modelBuilder.Entity("DoggoDex.Api.Models.Dog", b =>
                 {
                     b.Property<Guid>("Id")

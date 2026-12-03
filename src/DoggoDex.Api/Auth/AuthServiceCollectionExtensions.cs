@@ -3,6 +3,7 @@ using DoggoDex.Api.Models;
 using DoggoDex.Shared.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 
 namespace DoggoDex.Api.Auth;
@@ -23,6 +24,13 @@ public static class AuthServiceCollectionExtensions
         // hashing primitive is used, so no Identity stores or extra tables are required.
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<ITokenService, TokenService>();
+
+        // DOG-9: failed sign-ins are counted per normalised e-mail and the address is locked for a few minutes
+        // after too many. The clock is injected so a lock expiry can be tested without sleeping; the framework
+        // does not register TimeProvider itself.
+        services.Configure<LockoutOptions>(config.GetSection(LockoutOptions.SectionName));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<LoginAttemptTracker>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(o =>

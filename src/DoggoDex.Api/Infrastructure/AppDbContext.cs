@@ -1,3 +1,4 @@
+using DoggoDex.Api.Auth;
 using DoggoDex.Api.Models;
 using DoggoDex.Api.Photos;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,9 @@ public class AppDbContext : DbContext
 
     /// <summary>Uploaded profile photos (DOG-15). Bytes live in the row; see <see cref="Photos.DatabasePhotoStorage"/>.</summary>
     public DbSet<ProfilePhoto> Photos => Set<ProfilePhoto>();
+
+    /// <summary>Failed sign-ins per e-mail address (DOG-9), including addresses with no account.</summary>
+    public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -147,6 +151,20 @@ public class AppDbContext : DbContext
 
             // The per-user cap counts photos by owner on every upload; without this every upload is a scan.
             entity.HasIndex(p => p.UploadedByUserId);
+        });
+
+        // --- LOGIN ATTEMPT (DOG-9) ---
+        // A new table only. Keyed by the normalised e-mail with no foreign key to Users on purpose: a lockout
+        // row must be possible for an address that has no account, or the endpoint would leak which ones do.
+        modelBuilder.Entity<LoginAttempt>(entity =>
+        {
+            entity.HasKey(a => a.Email);
+            entity.Property(a => a.Email).HasMaxLength(256);
+            entity.Property(a => a.Failures).IsRequired();
+            entity.Property(a => a.UpdatedAt).IsRequired();
+
+            // Stale rows are swept by UpdatedAt.
+            entity.HasIndex(a => a.UpdatedAt);
         });
     }
 }
