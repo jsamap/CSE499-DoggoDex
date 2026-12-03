@@ -4,6 +4,7 @@
 @using DoggoDex.Shared.Profiles
 @inject IDogApi DogApi
 @inject IOwnerApi OwnerApi
+@inject IPhotoApi PhotoApi
 @inject IHttpContextAccessor HttpContextAccessor
 
 @* E1b. One component for both halves of a dog's life in the directory: adding one (/profile/dogs/new) and
@@ -82,7 +83,9 @@ else if (role is not null)
     else
     {
 
-        <EditForm Model="draft" OnValidSubmit="SaveAsync" FormName="dog" class="mt-4">
+        @* enctype is what makes a submitted file arrive as a file: without it the browser posts only its name,
+           and the API is handed an empty part it refuses. *@
+        <EditForm Model="draft" OnValidSubmit="SaveAsync" FormName="dog" enctype="multipart/form-data" class="mt-4">
             <Card>
                 <div class="flex flex-col gap-4">
                     <label for="dog-name" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
@@ -124,18 +127,10 @@ else if (role is not null)
                         <p id="dog-age-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@ageError</p>
                     }
 
-                    <label for="dog-photo" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
-                        Photo URL (optional)
-                        <input id="dog-photo" name="ProfilePhotoUrl" type="url" value="@draft.ProfilePhotoUrl"
-                               maxlength="400" placeholder="https://…"
-                               aria-invalid="@(HasError("ProfilePhotoUrl") ? "true" : null)"
-                               aria-describedby="@(HasError("ProfilePhotoUrl") ? "dog-photo-error" : null)"
-                               class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
-                    </label>
-                    @if (ErrorFor("ProfilePhotoUrl") is { Length: > 0 } photoError)
-                    {
-                        <p id="dog-photo-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
-                    }
+                    <PhotoField Label="Photo (optional)" Id="dog-photo"
+                                CurrentUrl="@draft.ProfilePhotoUrl"
+                                AltText="@(PhotoAlt(draft.Name, "This dog"))"
+                                Message="@photoMessage" />
                 </div>
 
                 @if (saveResult is { IsSuccess: false, Message: { Length: > 0 } message })
@@ -149,6 +144,19 @@ else if (role is not null)
                 </div>
             </Card>
         </EditForm>
+
+        @if (!IsNew && !string.IsNullOrWhiteSpace(draft.ProfilePhotoUrl))
+        {
+            @* Outside the form above on purpose: a nested <form> is invalid HTML, and two submissions that cannot
+               reach each other cannot half-apply — removing the photo must not be able to save the details, or the
+               other way round. *@
+            <section class="mt-6 rounded-xl border-2 border-gray-300 bg-white p-6" aria-labelledby="dog-photo-remove-heading">
+                <h2 id="dog-photo-remove-heading" class="text-lg font-bold text-gray-900">Remove this dog's photo</h2>
+
+                <PhotoRemoveForm FormName="remove-dog-photo"
+                                 Message="@photoRemoveMessage" OnRemove="RemovePhotoAsync" />
+            </section>
+        }
 
         @if (!IsNew)
         {
@@ -169,6 +177,15 @@ else if (role is not null)
     private bool missing;
     private bool needsOwnerProfile;
     private bool posted;
+
+    /// <summary>The file this request carried, if any — uploaded once the dog it belongs to is saved.</summary>
+    private IFormFile? postedPhoto;
+
+    /// <summary>Why the photo on this form was not kept. Worded already; shown under the file input.</summary>
+    private string? photoMessage;
+
+    /// <summary>Why the photo could not be removed. Shown beside the remove button.</summary>
+    private string? photoRemoveMessage;
 
     /// <summary>Null on /profile/dogs/new, set on /profile/dogs/{id}.</summary>
     [Parameter] public Guid? Id { get; set; }
@@ -254,12 +271,15 @@ else if (role is not null)
                 return;
             }
 
+            // The photo is a stored file now, so it never comes from the form: whatever the API has is what the
+            // field shows, and a details save (which posts no file) keeps it.
+            draft.ProfilePhotoUrl = dog.Value.ProfilePhotoUrl;
+
             if (!posted)
             {
                 draft.Name = dog.Value.Name;
                 draft.Breed = dog.Value.Breed;
                 draft.Age = dog.Value.Age;
-                draft.ProfilePhotoUrl = dog.Value.ProfilePhotoUrl;
             }
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
@@ -278,6 +298,10 @@ else if (role is not null)
     /// Fills <see cref="draft"/> from this request's form body. Read by hand because the site renders
     /// statically: there is no circuit to bind a model through (see Components/Pages/Login.razor).
     /// </summary>
+    /// <remarks>
+    /// Only the details form posts the fields. The two other forms on this page — remove the photo, remove the dog
+    /// — post to this component too, and reading the details out of their bodies would blank the form.
+    /// </remarks>
     private async Task ReadPostedDogAsync()
     {
         var request = HttpContextAccessor.HttpContext?.Request;
@@ -289,11 +313,19 @@ else if (role is not null)
 
         var form = await request.ReadFormAsync();
 
+        if (!PhotoForm.CarriesDetails(form))
+        {
+            return;
+        }
+
         posted = true;
 
         draft.Name = form["Name"].ToString().Trim();
         draft.Breed = Trimmed(form["Breed"]);
-        draft.ProfilePhotoUrl = Trimmed(form["ProfilePhotoUrl"]);
+        postedPhoto = PhotoForm.ChosenFile(form);
+
+        // ProfilePhotoUrl is not read: a photo is a stored file now, and the value the field shows comes from what
+        // the API already has (see OnParametersSetAsync).
 
         var age = form["Age"].ToString().Trim();
         if (age.Length == 0)
@@ -346,6 +378,16 @@ else if (role is not null)
 
             if (saveResult.IsSuccess)
             {
+                // A photo is attached to the dog that was just saved, so a new dog has no id to attach it to until
+                // the create answers.
+                var savedId = Id ?? saveResult.Value?.Id;
+
+                if (savedId is { } dogId ? !await KeepPhotoAsync(dogId) : postedPhoto is not null)
+                {
+                    photoMessage ??= "The dog was saved, but the photo was not: the saved dog could not be identified.";
+                    return;
+                }
+
                 // Post/redirect/get, so a reload does not re-post the form.
                 leaving = AuthRedirect.Try(HttpContextAccessor.HttpContext, "/profile");
             }
@@ -355,6 +397,82 @@ else if (role is not null)
             saveResult = Unreachable(exception);
         }
     }
+
+    /// <summary>
+    /// Stores and attaches the photo this request carried, then says whether the page may redirect.
+    /// </summary>
+    /// <remarks>
+    /// Answers <c>true</c> when there was no photo or the photo went through. A refusal leaves the visitor on the
+    /// page with their details intact and one sentence under the file input, because sending them to a fresh GET
+    /// would look as if the whole save had failed.
+    /// </remarks>
+    private async Task<bool> KeepPhotoAsync(Guid dogId)
+    {
+        photoMessage = null;
+
+        try
+        {
+            var outcome = await PhotoUploads.UploadAndAttachAsync(
+                PhotoApi,
+                postedPhoto,
+                photoId => PhotoApi.AttachToDogAsync(dogId, photoId));
+
+            if (outcome is not { IsSuccess: false })
+            {
+                return true;
+            }
+
+            photoMessage = "The dog was saved, but the photo was not. " + PhotoUploads.MessageFor(outcome);
+        }
+        catch (HttpRequestException)
+        {
+            photoMessage = "The dog was saved, but the photo was not. The photo service is unreachable right now.";
+        }
+        catch (TaskCanceledException)
+        {
+            photoMessage = "The dog was saved, but the photo was not. The photo service took too long to answer.";
+        }
+
+        return false;
+    }
+
+    /// <summary>Takes the photo off this dog, bytes and all, and comes back to the editor without it.</summary>
+    private async Task RemovePhotoAsync()
+    {
+        if (Id is not { } id)
+        {
+            return;
+        }
+
+        photoRemoveMessage = null;
+
+        try
+        {
+            var outcome = await PhotoApi.RemoveFromDogAsync(id);
+
+            if (outcome.IsSuccess)
+            {
+                // Post/redirect/get: the GET that follows is what shows the dog without its photo.
+                leaving = AuthRedirect.Try(HttpContextAccessor.HttpContext, $"/profile/dogs/{id}");
+
+                return;
+            }
+
+            photoRemoveMessage = PhotoUploads.MessageFor(outcome);
+        }
+        catch (HttpRequestException)
+        {
+            photoRemoveMessage = "The photo service is unreachable right now.";
+        }
+        catch (TaskCanceledException)
+        {
+            photoRemoveMessage = "The photo service took too long to answer.";
+        }
+    }
+
+    /// <summary>Alt text for a photo field: the subject when its name is known, and a plain description when not.</summary>
+    private static string PhotoAlt(string? name, string fallback) =>
+        string.IsNullOrWhiteSpace(name) ? fallback : $"Photo of {name}";
 
     private async Task RemoveAsync()
     {

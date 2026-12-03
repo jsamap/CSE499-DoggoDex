@@ -68,6 +68,12 @@ public static class ApiServiceCollectionExtensions
             services.AddSingleton<IProfileApi, MockProfileApi>();
             services.AddSingleton<IReviewApi, MockReviewApi>();
 
+            // Photos are the account writes' case (see above), with one difference worth the registration: the
+            // mock reproduces the API's rules — magic bytes, 2 MB, ten per account — so the upload field can be
+            // exercised, and previewed, with mocks on. Its URLs are data: URIs, because a mock has no endpoint to
+            // serve the bytes from.
+            services.AddSingleton<IPhotoApi, MockPhotoApi>();
+
             return services;
         }
 
@@ -75,6 +81,12 @@ public static class ApiServiceCollectionExtensions
             .AddHttpMessageHandler<BearerTokenHandler>();
 
         services.AddHttpClient<IReviewApi, HttpReviewApi>(Configure)
+            .AddHttpMessageHandler<BearerTokenHandler>();
+
+        // Photos. The upload is multipart and the attach calls answer 204, so this is an HttpClient client of its
+        // own rather than a JSON helper on one of the account clients — and it takes the same bearer handler, so a
+        // signed-out visitor is redirected to /login instead of being shown "that file is not a JPEG".
+        services.AddHttpClient<IPhotoApi, HttpPhotoApi>(Configure)
             .AddHttpMessageHandler<BearerTokenHandler>();
 
         return services;

@@ -47,8 +47,9 @@ public class EstablishmentEditorTests
 
         var html = await browser.GetStringAsync("/profile");
 
-        // EstablishmentUpsertRequest: Name 150, PetPolicy 500, PerksDescription 1000, ProfilePhotoUrl 500. The
-        // attribute stops a browser from typing past the limit; the hint says so before it is reached.
+        // EstablishmentUpsertRequest: Name 150, PetPolicy 500, PerksDescription 1000. The attribute stops a browser
+        // from typing past the limit; the hint says so before it is reached. The photo is a file, so it has no
+        // length limit to state here — PhotoUploads.MaxBytes is enforced on the file itself.
         Assert.Contains("maxlength=\"150\"", html, StringComparison.Ordinal);
         Assert.Contains("maxlength=\"500\"", html, StringComparison.Ordinal);
         Assert.Contains("maxlength=\"1000\"", html, StringComparison.Ordinal);
@@ -73,8 +74,7 @@ public class EstablishmentEditorTests
             {
                 ["Name"] = "Barking Lot Café",
                 ["PetPolicy"] = "Dogs welcome on the terrace.",
-                ["PerksDescription"] = "A free pup cup for a five-star review.",
-                ["ProfilePhotoUrl"] = ""
+                ["PerksDescription"] = "A free pup cup for a five-star review."
             });
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
