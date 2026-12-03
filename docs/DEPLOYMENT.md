@@ -41,6 +41,29 @@ Everything the code actually reads. The blueprint sets all of them except the la
 | `Seed__Enabled` | API | **must stay unset** | The only way to seed outside Development. See below. |
 | `Api__UseMocks` | web | never set | Development-only mock data source. |
 | `Api__AccessToken` | web | never set | Development-only stand-in for sign-in. The app **refuses to start** outside Development if it is set. |
+| `Photos__PublicBaseUrl` | API | optional | The origin photo URLs are built from. Leave it unset and the URL comes from the request's forwarded scheme and host, which is right on Render; set it only if the API is reached by a different public name than it sees. |
+| `Auth__Lockout__MaxFailures` / `__Minutes` | API | optional (5 / 5) | Failed sign-ins before an e-mail address is locked, and for how long. |
+
+**No new variables are required for the Sprint 4 finish.** The two features it added keep their defaults:
+photos are served from the database, and the lockout uses 5 failures / 5 minutes.
+
+## Migrations and the new tables
+
+Both apps apply migrations at startup (`db.Database.MigrateAsync()` in `Api/Program.cs`, inside the scope that also
+runs the seeder), so a deploy creates its own schema — there is no manual step:
+
+- `AddProfilePhotos` creates `Photos`: the uploaded bytes (`bytea`), the detected content type, the size, the
+  uploader and a timestamp, plus an index on the uploader for the per-account cap.
+- `AddLoginAttempts` creates `LoginAttempts`: normalised e-mail (primary key), consecutive failures, when the lock
+  ends, and when the row was last touched.
+
+Neither migration alters or drops an existing table. `dotnet ef migrations has-pending-model-changes` is clean on
+this branch, so the snapshot and the model agree.
+
+**Photo storage budget.** Photos live in PostgreSQL because the free web service has no persistent disk: 2 MB
+maximum per photo, 10 photos per account, so at most 20 MB per account. The free database is 1 GB, which is
+room for roughly 50 accounts at the cap — far more than a course demo needs, and the cap means one account cannot
+consume it alone. If the app ever grows past that, move to object storage: only `IPhotoStorage` changes.
 
 ## Post-deploy checks
 
@@ -58,6 +81,9 @@ curl -s -o /dev/null -w 'login %{http_code}\n' -X POST "$API/api/auth/login" \
      -d '{"email":"nobody@example.com","password":"wrong-password"}'            # 401
 # GET, not HEAD: the pages are not mapped for HEAD (docs/OPEN-ISSUES.md #13).
 curl -s -D - -o /dev/null "$WEB/" | grep -i -e '^HTTP' -e strict-transport -e content-security-policy-  # 200 + HSTS + CSP report-only
+curl -s -o /dev/null -w 'photo-404 %{http_code}\n' \
+     "$API/api/photos/00000000-0000-0000-0000-000000000000"                       # 404, anonymous: the route exists
+curl -s -o /dev/null -w 'photo-upload-anon %{http_code}\n' -X POST "$API/api/photos" # 401: uploads need a sign-in
 ```
 
 The last line only shows `Strict-Transport-Security` over https, which is the point of running it against

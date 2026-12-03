@@ -19,6 +19,8 @@ says so.
 | `AccessCheckController` | A development probe exposing `api/access-check/{owner,business,any}`. | Deleted; nothing referenced it. | — |
 | Container users | Both images ran as root. | Both create `doggodex` (uid/gid 10001) with a writable home and `USER doggodex` before the entry point. `$PORT` handling and the 8080 default are unchanged. | `Dockerfile.api`, `Dockerfile.web` |
 | CI triggers | `pull_request: branches: [main]` — a PR whose *base* was not main got no checks at all. | Any pull request; `workflow_dispatch` added; a warn-only dependency audit step. | `.github/workflows/ci.yml` |
+| Account lockout | Nothing beyond the 5/minute limiter: an attacker could keep guessing slowly, forever. | Five consecutive failures lock the normalised e-mail for five minutes (`429` + `Retry-After`), identically for addresses with no account; a success clears the counter; idle rows are swept after a day. | `src/DoggoDex.Api/Auth/LoginAttemptTracker.cs`, `AuthController`, `appsettings.json` (`Auth:Lockout`) |
+| Photo uploads | No upload existed. | Type decided by magic bytes (JPEG/PNG only), 2 MB limit enforced twice, 10 photos per account, EXIF/XMP/text metadata stripped before storage, bytes in PostgreSQL, anonymous `GET` with `nosniff` + ETag, attach/remove ownership-checked. Business photo URLs limited to this API's own origin. | `src/DoggoDex.Api/Photos/*`, `Controllers/PhotosController.cs`, `EstablishmentsController` |
 
 ## Verification actually run
 
@@ -31,6 +33,8 @@ says so.
 | `docker run --entrypoint id` on both images | `doggodex`, uid/gid 10001 — not 0 |
 | Report-only CSP, per page, in headless Chrome | 15 violations, all `img-src`; no `script-src`, `style-src`, `font-src`, `connect-src` or `form-action` violations. Details below. |
 | Token algorithm | HS256 accepted; HS512 with the same key, `alg: none`, and a token signed with a different key all answer `401` |
+| Account lockout, live | Five wrong passwords → `401` ×5, then `429` with `Retry-After: 300` for the right password, and the same from an address with no account |
+| Photo metadata stripping, live | A real 771-byte JPEG with a GPS EXIF block uploaded; the stored copy is 633 bytes, byte-identical to the same picture without EXIF, and ImageMagick reads it as a valid 4x4 JPEG. `If-None-Match` answers `304`. |
 
 Not verified: Render's own proxy behaviour. The forwarded-header and https-redirect ordering is the documented
 arrangement for a TLS-terminating proxy, but this branch was never deployed, so it is reasoning plus a local
@@ -55,6 +59,63 @@ an unknown address both get the same `401` and the same message.
 **Accepted risk:** per-IP limits are defeated by anyone with a pool of addresses, and they treat a shared
 address (a campus NAT) as one client. A real defence in front of that is a WAF or a CAPTCHA, which is a
 product decision and an external service; this pass buys the cheap 90%.
+
+## Account lockout (DOG-9)
+
+Rate limiting slows a script; it does not stop a patient one, because the window resets. Lockout counts
+*failures* instead, so an attacker who guesses slowly still runs into a wall.
+
+`LoginAttempts` holds one row per normalised e-mail (trimmed, lower-case) with a consecutive-failure count and,
+once the count reaches `Auth:Lockout:MaxFailures` (5), a `LockedUntil` five minutes out. While an address is
+locked, `POST api/auth/login` answers `429` with `Retry-After` **before** the account is looked up. A successful
+sign-in deletes the row; rows untouched for 24 hours are deleted during the next failure rather than by a job.
+
+Three properties matter more than the numbers:
+
+- **No enumeration.** The table has no foreign key to `Users` and no `Users` read happens before the lock check,
+  so an address with no account locks and answers exactly like a real one — same status, same body, same
+  `Retry-After`. A test compares the two byte for byte.
+- **The right password does not open a locked address.** Otherwise the lock would be a hint that a guess was
+  correct.
+- **The clock is injected** (`TimeProvider`), so the window is tested by moving a fake clock rather than sleeping,
+  and the code under test is the code production runs.
+
+**Accepted risk:** an attacker can lock any address they know by failing five times — a denial of service against
+one account for five minutes at a time. That is the usual trade for lockout (the alternative, counting per
+address *and* IP, weakens it against a distributed attacker), and five minutes is short enough that a real user
+sees a wait rather than a lockout. The account is never modified, so no data is lost.
+
+## Photos (DOG-15)
+
+An upload is treated as hostile until proven otherwise.
+
+- **What it is:** decided by magic bytes — `FF D8 FF` for JPEG, the 8-byte PNG signature, `RIFF….WEBP` only so
+  the refusal can name WebP. The `Content-Type` and file name the browser sends are ignored; a test uploads PNG
+  bytes named `holiday.jpg` with `Content-Type: image/jpeg` and asserts the stored type is `image/png`.
+- **How big:** 2 MB, checked against the declared length *and* against what is actually read (the reader stops
+  once it passes the limit, so an oversized upload cannot be used to fill memory). Ten photos per account, then
+  `409`.
+- **What is stripped:** EXIF and XMP (`APP1`) and IPTC (`APP13`) from JPEGs; `eXIf`, `tEXt`, `zTXt` and `iTXt`
+  from PNGs. The parser is ours (`Photos/ImageSanitizer.cs`) — no image library — and it copies every other byte
+  through untouched, so there is no re-encode and no quality loss. A file whose structure does not parse is
+  refused rather than stored unstripped. The test uploads a real JPEG carrying a GPS EXIF block and asserts the
+  stored bytes are identical to the same picture without it.
+- **How it is served:** `GET api/photos/{id}` is anonymous, because a browser loading `<img>` sends no bearer
+  token and these are public profile photos. The response carries the stored content type,
+  `X-Content-Type-Options: nosniff` (so a browser cannot reinterpret the bytes), a strong `ETag` with `304`
+  support, and `Cache-Control: public, max-age=86400`. Ids are random GUIDs; there is no listing endpoint, so a
+  photo cannot be found without its URL, and the URL is printed on a public profile by design.
+- **Who may change one:** only the account that uploaded it, only onto its own profile, its own dogs, or its own
+  business page — role and ownership are both checked, and another account's photo is `403` however it is
+  attached. Replacing or removing a photo deletes the old row, so a deleted photo is a `404`, not an orphan.
+- **Where it lives:** PostgreSQL (`Photos` table, `bytea`), because Render's free web services have an ephemeral
+  filesystem. See `docs/DEPLOYMENT.md` for the size budget.
+
+**Accepted risk:** WebP is refused. Removing its EXIF/XMP chunks means rewriting the RIFF length and the VP8X
+flags, and with no decoder in the project there is no way to prove the rewritten file still renders; refusing is
+the only honest option, and the message says so. Also: `OwnersController` and `DogsController` still accept any
+`ProfilePhotoUrl`, so the guarantee above holds for businesses only until those two are given the same check
+(`docs/OPEN-ISSUES.md` #1).
 
 ## Forwarded headers and the proxy
 

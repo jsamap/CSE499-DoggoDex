@@ -23,7 +23,22 @@ is still where the API left it.
 | **No way to remove one** | `EstablishmentsController` has create, read (mine and by id) and update. There is no delete, so a business profile cannot be taken down from the app. | E1b's dog page deletes because `DELETE api/dogs/{id}` exists; deleting an establishment has no endpoint to call. | `EstablishmentsController` (a `DELETE api/establishments/me`), then a remove section on `/profile` in the shape of `DogEditor`'s. |
 | **The create/edit split is a page rule, not an API rule** | `POST api/establishments` answers `409` when the account already has one, and `PUT …/me` answers `404` when it does not. The page avoids both by reading `GET …/me` first. | That is the API's contract and it is the right one; it is listed here because a direct API caller has to know it. | Nothing — documented, not fixed. |
 
+## Photos
+
+DOG-15 added the storage side of profile photos: `POST api/photos` accepts a JPEG or a PNG, strips its metadata
+and stores it in PostgreSQL; `GET api/photos/{id}` serves it; `PUT`/`DELETE api/photos/attach/{owner|dog/{id}|establishment}`
+put one on a profile and take it off again. What is **not** built is the half a person uses.
+
+| Gap | What it means today | Why it is not here | Closing it would touch |
+| --- | --- | --- | --- |
+| **No upload control on any page** | The owner editor, the dog editor and the business editor still show a free-text "Photo URL" field. A photo can be uploaded and attached with `curl`, never from the browser. | The web half (a `PhotoField`, a web endpoint for the multipart post, and the editors rebuilt around it) was not finished; see `docs/OPEN-ISSUES.md` #14. | `IPhotoApi` + `HttpPhotoApi` + `MockPhotoApi`, a `PhotoField` component, a `/photos` post endpoint with antiforgery, `MyProfile.razor`, `DogEditor.razor`. |
+| **WebP is refused** | `POST api/photos` answers `415` for a WebP and says why. | WebP's EXIF/XMP live in RIFF chunks: removing them means rewriting the container length and the VP8X flags, and this project has no decoder to prove the rewritten file still renders. Storing it unstripped is the one thing the design forbids. | An image library (explicitly out of scope) or a carefully tested RIFF rewriter plus a fixture that a browser is known to render. |
+| **Photos are never garbage-collected on their own** | An orphaned photo — uploaded, never attached — stays until the account attaches or deletes it; the ten-photo cap then applies to it. | Each account is capped at ten photos of 2 MB, so the worst case is bounded and small; a sweeper job for that is not worth the moving part. | A background sweep of unattached photos older than a day, if a bigger cap ever lands. |
+| **The dog and owner endpoints still take any URL** | `PUT api/owners/me` and `PUT api/dogs/{id}` accept an arbitrary `ProfilePhotoUrl`; only the establishment endpoints validate it. | Those two controllers are Jared's, and the sprint's rules exclude editing them. | The `PhotoUrl.IsOurs` check, added to both. |
+| **One photo per profile** | No gallery: the column holds one URL. | The schema and the DTOs carry a single `ProfilePhotoUrl`; a gallery is a schema change and a new UI. | A `Photo` → profile relationship (or an ordering column), a new endpoint set, and a gallery component. |
+
 ## Not gaps (decided, on purpose)
+
 
 - **The business page needs no sign-in.** `GET api/establishments/{id}` is `[AllowAnonymous]`, like
   `GET api/dogs/{id}` and unlike `GET api/profiles/{slug}` (search and profiles need a token). That is
