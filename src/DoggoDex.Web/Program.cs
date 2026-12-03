@@ -1,6 +1,7 @@
 using DoggoDex.Web.Api;
 using DoggoDex.Web.Auth;
 using DoggoDex.Web.Components;
+using DoggoDex.Web.Routing;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,8 +17,9 @@ builder.Services.AddHttpContextAccessor();
 // Data sources (profiles, search, reviews, dogs). Api:UseMocks only turns on in Development
 // (appsettings.Development.json): the fallback is false so a deployment that forgets to set it talks
 // to the real API instead of quietly rendering seeded mock profiles. Every client — the interfaces
-// below and main's DoggoDexApiClient — is registered in Api/ApiServiceCollectionExtensions.cs, which
-// is also the single place that resolves ApiBaseUrl and attaches the bearer token.
+// below, plus the account pages' owner and dog clients — is registered in
+// Api/ApiServiceCollectionExtensions.cs, which is also the single place that resolves ApiBaseUrl and
+// attaches the bearer token.
 builder.Services.AddDoggoDexApi(builder.Configuration, builder.Environment);
 
 // E1: cookie sign-in for the web app, holding the API's JWT inside an HttpOnly ticket (Auth/AuthCookie.cs).
@@ -66,6 +68,10 @@ app.MapRazorComponents<App>()
 
 // POST /logout — the only endpoint of its own the web app needs in E1.
 app.MapDoggoDexAuthEndpoints();
+
+// GET /dogs/{id} → /p/{slug} (Routing/LegacyRoutes.cs): an address from before profiles were slugs.
+app.MapDoggoDexLegacyRoutes();
+
 
 app.Run();
 

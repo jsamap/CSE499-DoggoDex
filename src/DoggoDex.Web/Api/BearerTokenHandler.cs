@@ -14,8 +14,9 @@ public interface IApiTokenStore
 
 /// <summary>
 /// Attaches <see cref="IApiTokenStore.Token"/> to every outgoing request that has no Authorization header
-/// yet. <c>DoggoDexApiClient</c> sets its own header for the per-call token main passes in, so that path is
-/// left untouched; everything else (profiles, search, reviews) gets the current user's token from here.
+/// yet. A client that sets its own header keeps it, so a per-call token can never be overwritten here;
+/// everything else (profiles, search, reviews, the account pages' own writes) gets the current user's token
+/// from here.
 /// </summary>
 public sealed class BearerTokenHandler(IApiTokenStore tokens) : DelegatingHandler
 {
