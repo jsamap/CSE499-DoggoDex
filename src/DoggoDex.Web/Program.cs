@@ -45,10 +45,6 @@ app.UseForwardedHeaders(forwardedHeaders);
 
 app.UseDoggoDexSecurityHeaders(builder.Configuration, builder.Environment);
 
-// An API 401 becomes a trip to /login?returnUrl=… (Auth/SignInRedirectMiddleware). Registered before the
-// exception handler because it catches an exception the page rendering throws.
-app.UseSignInRedirect();
-
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -61,6 +57,16 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+
+// An API 401 becomes a trip to /login?returnUrl=… (Auth/SignInRedirectMiddleware).
+//
+// AFTER the exception handler, deliberately. A later-registered middleware is the inner one, so this is the
+// first thing the exception the page's rendering throws passes through — which is what lets it answer with a
+// redirect. The previous order (before the handler) made it the outer one, so outside Development the handler
+// saw the exception first and turned a signed-out visitor into a 500. Development has no exception handler,
+// which is why the redirect kept looking healthy in local runs and in this project's tests.
+app.UseSignInRedirect();
+
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 
 // Authentication before authorization, and both before the endpoints that read the user.

@@ -27,6 +27,25 @@ public class SignInRedirectTests
     }
 
     [Fact]
+    public async Task OutsideDevelopment_AnApi401_IsStillARedirect_NotA500()
+    {
+        // The exception handler exists only outside Development, and it is registered before this middleware so
+        // that the redirect sees the exception first. When the order was the other way round, /search answered
+        // 500 on a Staging deployment while every Development run redirected correctly.
+        using var app = new WebApp(
+            services => services.AddSingleton<IProfileApi, UnauthorizedProfileApi>(),
+            environment: "Staging");
+        using var browser = app.CreateBrowser();
+
+        var response = await browser.GetAsync("/search?q=lab");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(
+            "/login?returnUrl=%2Fsearch%3Fq%3Dlab&reason=required",
+            response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
     public async Task AnApi401_OnAProfilePage_KeepsTheSlugInTheReturnUrl()
     {
         using var app = new WebApp(services => services.AddSingleton<IProfileApi, UnauthorizedProfileApi>());
