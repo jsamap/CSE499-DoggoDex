@@ -1,5 +1,6 @@
 using DoggoDex.Api.Auth;
 using DoggoDex.Api.Infrastructure;
+using DoggoDex.Api.Photos;
 using DoggoDex.Api.RateLimiting;
 using DoggoDex.Api.Security;
 using DoggoDex.Api.Services;
@@ -23,6 +24,11 @@ builder.Services.AddDoggoDexRateLimiting();
 builder.Services.AddScoped<SearchService>();
 builder.Services.AddHealthChecks();
 builder.Services.AddControllers();
+
+// DOG-15: photos live in PostgreSQL (Render's free services have an ephemeral filesystem), behind an
+// abstraction so a future sprint can swap in object storage without touching the controller.
+builder.Services.Configure<PhotoOptions>(builder.Configuration.GetSection(PhotoOptions.SectionName));
+builder.Services.AddScoped<IPhotoStorage, DatabasePhotoStorage>();
 
 builder.Services.AddScoped<RatingAggregationService>();
 

@@ -253,6 +253,37 @@ namespace DoggoDex.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("DoggoDex.Api.Photos.ProfilePhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("UploadedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UploadedByUserId");
+
+                    b.ToTable("Photos");
+                });
+
             modelBuilder.Entity("DoggoDex.Api.Models.Dog", b =>
                 {
                     b.HasOne("DoggoDex.Api.Models.Owner", "Owner")
