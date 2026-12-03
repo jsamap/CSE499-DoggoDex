@@ -1,4 +1,5 @@
 using DoggoDex.Shared.Models;
+using DoggoDex.Shared.Reviews;
 using DoggoDex.Web.Api;
 using DoggoDex.Web.Components.Reviews;
 using Microsoft.Extensions.DependencyInjection;
@@ -117,14 +118,187 @@ public class ReviewSectionTests
         Assert.DoesNotContain("Post review", text, StringComparison.Ordinal);
     }
 
+    // --- DOG-22: sorting -----------------------------------------------------------------------------------
+
+    private static readonly DateTime Day = new(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task ByDefault_TheNewestReviewComesFirst()
+    {
+        var api = new FakeReviewApi();
+        api.Reviews.Add(Review(score: 5, "Oldest", Day));
+        api.Reviews.Add(Review(score: 2, "Newest", Day.AddDays(2)));
+        api.Reviews.Add(Review(score: 4, "Middle", Day.AddDays(1)));
+
+        var text = ComponentTestData.HtmlDecode(await RenderAsync(api));
+
+        Assert.True(Before(text, "Newest", "Middle"));
+        Assert.True(Before(text, "Middle", "Oldest"));
+        Assert.Contains("Showing Newest first.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HighestRatedFirst_OrdersByScore_NotByDate()
+    {
+        var api = new FakeReviewApi();
+        api.Reviews.Add(Review(score: 5, "Best", Day));
+        api.Reviews.Add(Review(score: 2, "Worst", Day.AddDays(2)));
+        api.Reviews.Add(Review(score: 4, "Middle", Day.AddDays(1)));
+
+        var text = ComponentTestData.HtmlDecode(await RenderAsync(api, uri: "http://localhost/p/sky?sort=highest"));
+
+        Assert.True(Before(text, "Best", "Middle"));
+        Assert.True(Before(text, "Middle", "Worst"));
+        Assert.Contains("Showing Highest rated first.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LowestRatedFirst_OrdersByScore_NotByDate()
+    {
+        var api = new FakeReviewApi();
+        api.Reviews.Add(Review(score: 5, "Best", Day));
+        api.Reviews.Add(Review(score: 2, "Worst", Day.AddDays(2)));
+        api.Reviews.Add(Review(score: 4, "Middle", Day.AddDays(1)));
+
+        var text = ComponentTestData.HtmlDecode(await RenderAsync(api, uri: "http://localhost/p/sky?sort=lowest"));
+
+        Assert.True(Before(text, "Worst", "Middle"));
+        Assert.True(Before(text, "Middle", "Best"));
+        Assert.Contains("Showing Lowest rated first.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EqualScores_BreakTheTieByNewest_ThenById()
+    {
+        var older = Review(score: 4, "Tied older", Day, Guid.Parse("22222222-2222-2222-2222-222222222222"));
+        var newer = Review(score: 4, "Tied newer", Day.AddDays(1), Guid.Parse("33333333-3333-3333-3333-333333333333"));
+
+        // Same score and the same instant: only the id can separate them, and it must be the same way every time.
+        var first = Review(score: 3, "Low id", Day, Guid.Parse("11111111-1111-1111-1111-111111111111"));
+        var second = Review(score: 3, "High id", Day, Guid.Parse("99999999-9999-9999-9999-999999999999"));
+
+        var api = new FakeReviewApi();
+        api.Reviews.AddRange([older, first, newer, second]);
+
+        var text = ComponentTestData.HtmlDecode(await RenderAsync(api, uri: "http://localhost/p/attic?sort=highest"));
+
+        // Score first: the two 4s outrank the two 3s. Inside the 4s, the newer review leads.
+        Assert.True(Before(text, "Tied newer", "Tied older"));
+        Assert.True(Before(text, "Tied older", "Low id"));
+
+        // Inside the 3s the instant is equal, so the lower id is listed first — and stably so.
+        Assert.True(Before(text, "Low id", "High id"));
+    }
+
+    [Fact]
+    public async Task AnUnknownOrMissingSortValue_IsNewestFirst()
+    {
+        var api = new FakeReviewApi();
+        api.Reviews.Add(Review(score: 1, "Older", Day));
+        api.Reviews.Add(Review(score: 5, "Newer", Day.AddDays(1)));
+
+        var unknown = ComponentTestData.HtmlDecode(
+            await RenderAsync(api, uri: "http://localhost/p/sky?sort=banana"));
+
+        Assert.Contains("Showing Newest first.", unknown, StringComparison.Ordinal);
+        Assert.True(Before(unknown, "Newer", "Older"));
+    }
+
+    [Fact]
+    public async Task PagingKeepsTheSort_AndPagesTheSortedList()
+    {
+        var api = new FakeReviewApi();
+
+        // Seven reviews, one per score step, so "lowest first" and "newest first" disagree completely.
+        for (var i = 1; i <= 7; i++)
+        {
+            api.Reviews.Add(Review(score: i, $"Review {i}", Day.AddDays(i)));
+        }
+
+        var text = ComponentTestData.HtmlDecode(
+            await RenderAsync(api, uri: "http://localhost/p/sky?sort=lowest&page=2"));
+
+        // Five to a page: page 2 of the lowest-first order holds the two highest-scored reviews.
+        Assert.Contains("Page 2 of 2", text, StringComparison.Ordinal);
+        Assert.Contains("Review 6", text, StringComparison.Ordinal);
+        Assert.Contains("Review 7", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(">Review 1<", text, StringComparison.Ordinal);
+
+        // The pager links carry the sort; dropping it would silently reorder the list under the visitor.
+        Assert.Contains("/p/sky?sort=lowest&page=2", text, StringComparison.Ordinal);
+        Assert.Contains("/p/sky?sort=lowest", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheSortControl_IsALabelledGetForm_ThatSubmitsToTheBarePath()
+    {
+        var api = new FakeReviewApi();
+
+        // Two pages, and the visitor is on the second one with a sort applied.
+        for (var i = 1; i <= 7; i++)
+        {
+            api.Reviews.Add(Review(score: i, $"Review {i}", Day.AddDays(i)));
+        }
+
+        var html = await RenderAsync(api, uri: "http://localhost/p/sky?sort=highest&page=2");
+        var text = ComponentTestData.HtmlDecode(html);
+
+        // A real GET form: it works with scripting off, and the URL is the state. (Asserted on the tag itself
+        // rather than on attribute order, which Razor does not promise.)
+        var form = System.Text.RegularExpressions.Regex.Match(text, "<form[^>]*>").Value;
+        Assert.Contains("method=\"get\"", form, StringComparison.Ordinal);
+        Assert.Contains("action=\"/p/sky\"", form, StringComparison.Ordinal);
+        Assert.DoesNotContain("blazor:onclick", html, StringComparison.Ordinal);
+
+        // Labelled, and the control is 44px tall (min-h-11).
+        Assert.Contains("for=\"review-sort\"", text, StringComparison.Ordinal);
+        Assert.Contains("id=\"review-sort\" name=\"sort\"", text, StringComparison.Ordinal);
+        Assert.Contains("min-h-11", text, StringComparison.Ordinal);
+
+        Assert.Contains("value=\"newest\"", text, StringComparison.Ordinal);
+        Assert.Contains("value=\"highest\"", text, StringComparison.Ordinal);
+        Assert.Contains("value=\"lowest\"", text, StringComparison.Ordinal);
+        Assert.Contains("Apply", text, StringComparison.Ordinal);
+
+        // The current choice is the one the browser shows as selected.
+        Assert.Matches("value=\"highest\"[^>]*selected", text);
+
+        // Submitting starts at page 1: this form's action carries no ?page=2 (and no sort either — the form
+        // supplies it). The write-a-review form further down keeps its own action; only this one matters here.
+        Assert.DoesNotContain("action=\"/p/sky?", form, StringComparison.Ordinal);
+    }
+
+    /// <summary>True when <paramref name="first"/> appears before <paramref name="second"/> in the rendered page.</summary>
+    private static bool Before(string text, string first, string second)
+    {
+        var firstAt = text.IndexOf(first, StringComparison.Ordinal);
+        var secondAt = text.IndexOf(second, StringComparison.Ordinal);
+
+        Assert.True(firstAt >= 0, $"'{first}' was not rendered at all.");
+        Assert.True(secondAt >= 0, $"'{second}' was not rendered at all.");
+
+        return firstAt < secondAt;
+    }
+
+    private static ReviewResponse Review(int score, string feedback, DateTime createdAt, Guid? id = null)
+    {
+        var review = ComponentTestData.Review(score: score, feedback: feedback);
+        review.CreatedAt = createdAt;
+        review.Id = id ?? review.Id;
+
+        return review;
+    }
+
     private static Task<string> RenderAsync(
         FakeReviewApi api,
         double? averageRating = null,
-        int reviewCount = 0) =>
+        int reviewCount = 0,
+        string? uri = null) =>
         ComponentRenderer.RenderAsync<ReviewSection>(
             ComponentTestData.Parameters(
                 ("Target", Target),
                 ("AverageRating", averageRating),
                 ("ReviewCount", reviewCount)),
-            services => services.AddSingleton<IReviewApi>(api));
+            services => services.AddSingleton<IReviewApi>(api),
+            uri);
 }

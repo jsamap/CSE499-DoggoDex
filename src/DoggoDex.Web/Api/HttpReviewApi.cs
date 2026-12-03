@@ -33,17 +33,7 @@ public sealed class HttpReviewApi(HttpClient http, IApiTokenStore tokens) : IRev
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize <= 0 ? DefaultPageSize : pageSize, 1, MaxPageSize);
 
-        var url = target.IsDog
-            ? $"api/reviews?dogId={target.Id}"
-            : $"api/reviews?ownerId={target.Id}";
-
-        using var response = await http.GetAsync(url, cancellationToken).ConfigureAwait(false);
-
-        response.EnsureSuccessStatusCode();
-
-        var all = await response.Content
-            .ReadFromJsonAsync<List<ReviewResponse>>(ReviewJson.Options, cancellationToken)
-            .ConfigureAwait(false) ?? throw new InvalidOperationException($"GET {url} returned an empty body.");
+        var all = await ListAllAsync(target, cancellationToken).ConfigureAwait(false);
 
         // GET api/reviews answers every approved review for the target as a bare array, so the page is cut
         // here. When the API grows page/pageSize this becomes a pass-through and nothing else changes.
@@ -54,6 +44,23 @@ public sealed class HttpReviewApi(HttpClient http, IApiTokenStore tokens) : IRev
             PageSize = pageSize,
             TotalCount = all.Count
         };
+    }
+
+    public async Task<IReadOnlyList<ReviewResponse>> ListAllAsync(
+        ReviewTarget target,
+        CancellationToken cancellationToken = default)
+    {
+        var url = target.IsDog
+            ? $"api/reviews?dogId={target.Id}"
+            : $"api/reviews?ownerId={target.Id}";
+
+        using var response = await http.GetAsync(url, cancellationToken).ConfigureAwait(false);
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content
+            .ReadFromJsonAsync<List<ReviewResponse>>(ReviewJson.Options, cancellationToken)
+            .ConfigureAwait(false) ?? throw new InvalidOperationException($"GET {url} returned an empty body.");
     }
 
     public async Task<CreateReviewOutcome> CreateAsync(

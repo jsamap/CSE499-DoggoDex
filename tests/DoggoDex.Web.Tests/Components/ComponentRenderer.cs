@@ -27,16 +27,23 @@ namespace DoggoDex.Web.Tests.Components;
 internal static class ComponentRenderer
 {
     /// <summary>Renders <typeparamref name="TComponent"/> with <paramref name="parameters"/>.</summary>
+    /// <param name="parameters">The component's parameters.</param>
+    /// <param name="configureServices">Extra services, e.g. the fake API a component talks to.</param>
+    /// <param name="uri">
+    /// The address the component believes it is rendering at. The default is a search page; a component that
+    /// reads the query string (paging, sorting) is rendered at the address under test instead.
+    /// </param>
     public static async Task<string> RenderAsync<TComponent>(
         Dictionary<string, object?>? parameters = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        string? uri = null)
         where TComponent : IComponent
     {
         var services = new ServiceCollection();
         services.AddLogging();
         // ReviewForm reads the posted scores through this; the other components ignore it.
         services.AddHttpContextAccessor();
-        services.AddSingleton<NavigationManager>(new TestNavigationManager());
+        services.AddSingleton<NavigationManager>(new TestNavigationManager(uri ?? "http://localhost/search"));
 
         configureServices?.Invoke(services);
 

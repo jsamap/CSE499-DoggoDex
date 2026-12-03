@@ -38,15 +38,37 @@ internal sealed class FakeReviewApi : IReviewApi
 
         var effectivePage = Math.Max(1, page);
         var effectiveSize = pageSize <= 0 ? 20 : pageSize;
+        var all = Sorted();
 
         return Task.FromResult(new PagedResult<ReviewResponse>
         {
-            Items = Reviews.Skip((effectivePage - 1) * effectiveSize).Take(effectiveSize).ToList(),
+            Items = all.Skip((effectivePage - 1) * effectiveSize).Take(effectiveSize).ToList(),
             Page = effectivePage,
             PageSize = effectiveSize,
-            TotalCount = Reviews.Count
+            TotalCount = all.Count
         });
     }
+
+    /// <summary>
+    /// The whole list, newest first — the order <c>GET api/reviews</c> returns. Ordered rather than left in
+    /// insertion order so a test can assert on what a visitor sees instead of on how it happened to be added.
+    /// </summary>
+    public Task<IReadOnlyList<ReviewResponse>> ListAllAsync(
+        ReviewTarget target,
+        CancellationToken cancellationToken = default)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException<IReadOnlyList<ReviewResponse>>(Failure);
+        }
+
+        return Task.FromResult<IReadOnlyList<ReviewResponse>>(Sorted());
+    }
+
+    private List<ReviewResponse> Sorted() => Reviews
+        .OrderByDescending(review => review.CreatedAt)
+        .ThenBy(review => review.Id)
+        .ToList();
 
     public Task<CreateReviewOutcome> CreateAsync(
         ReviewTarget target,
