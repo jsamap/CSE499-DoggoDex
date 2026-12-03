@@ -134,7 +134,10 @@ result — a policy of this shape is close to enforceable.
 ## Users, roles and tokens
 
 - `Policies.OwnerOnly`, `Policies.BusinessOnly` and `Policies.AnyUser` are unchanged, and every `/me` route
-  keeps its policy.
+  keeps its policy. `RolePolicyTests` pins the refusals (403 for the wrong role, 401 without a token) and
+  `OwnershipTests` pins the cross-account ones — a second owner cannot edit or delete someone else's dog, an
+  owner only ever updates its own profile, a second business can only reach its own establishment, and only a
+  review's author can change it.
 - Tokens are HS256, 60 minutes, signed with `Jwt:Key` (at least 32 bytes, validated at startup by
   `ValidateOnStart`, so a short key stops the app before it serves a request). Only HS256 is accepted.
 - The web app keeps the JWT inside an HttpOnly, `SameSite=Strict`, `Secure`-outside-Development cookie

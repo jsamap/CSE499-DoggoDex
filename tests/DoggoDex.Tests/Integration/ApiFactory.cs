@@ -52,7 +52,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
     }
 
-    public async Task<HttpClient> CreateAuthenticatedClientAsync(UserRole role = UserRole.Owner)
+    public async Task<HttpClient> CreateAuthenticatedClientAsync(UserRole role = UserRole.Owner) =>
+        (await RegisterAsync(role)).Client;
+
+    /// <summary>
+    /// Registers a throwaway account of <paramref name="role"/>, attaches its token, and hands both back: a
+    /// test that needs the account's id (to own a second profile, or to prove a token is that user's) should
+    /// not have to call <c>/api/auth/me</c> to find out.
+    /// </summary>
+    public async Task<(HttpClient Client, AuthResponse Auth)> RegisterAsync(UserRole role = UserRole.Owner)
     {
         var client = CreateClient();
         var email = $"api-tests-{Guid.NewGuid():N}@doggodex.test";
@@ -69,9 +77,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", auth!.Token);
 
-        return client;
+        return (client, auth);
     }
 }
+
+/// <summary>The parts of RFC 7807 this suite reads back, including the validation shape.</summary>
+public sealed class ApiProblem
+{
+    public int? Status { get; set; }
+    public string? Title { get; set; }
+    public string? Detail { get; set; }
+    public Dictionary<string, string[]>? Errors { get; set; }
+}
+
 
 [CollectionDefinition(ApiCollection.Name)]
 public sealed class ApiCollection : ICollectionFixture<ApiFactory>
