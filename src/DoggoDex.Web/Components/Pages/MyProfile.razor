@@ -350,7 +350,7 @@ else if (email is not null)
                             <PhotoField Label="Your business photo" Id="business-photo"
                                         CurrentUrl="@establishmentDraft.ProfilePhotoUrl"
                                         AltText="@(PhotoAlt(establishmentDraft.Name, "Your current business photo"))"
-                                        Message="@photoMessage" />
+                                        Message="@BusinessPhotoMessage" />
                         </div>
 
                         @if (establishmentSave is { IsSuccess: false, Message: { Length: > 0 } saveMessage })
@@ -714,6 +714,19 @@ else if (email is not null)
 
     private string EstablishmentErrorFor(string field) =>
         establishmentSave is { IsSuccess: false } ? establishmentSave.ErrorFor(field) : "";
+
+    /// <summary>
+    /// What to say under the business file input: a refused upload when one was refused, otherwise the API's
+    /// objection to the photo URL this form no longer shows.
+    /// </summary>
+    /// <remarks>
+    /// The API can refuse a stored URL — a profile written before "a business photo must be one we stored" still
+    /// holds one — and that message had no field to land on once the URL textbox became a file input, so the
+    /// visitor saw only "One or more validation errors occurred." and had nothing to act on. Showing it here makes
+    /// the one thing they can do (choose a photo) the obvious next step.
+    /// </remarks>
+    private string? BusinessPhotoMessage =>
+        photoMessage ?? (EstablishmentErrorFor("ProfilePhotoUrl") is { Length: > 0 } refused ? refused : null);
 
     /// <summary>Where this business's public page lives. A GUID, because establishments have no slug yet.</summary>
     private string EstablishmentPath => $"/establishments/{establishment?.Value?.Id}";

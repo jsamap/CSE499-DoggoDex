@@ -214,7 +214,60 @@ public class EstablishmentEditorTests
     }
 
     [Fact]
+    public async Task ARefusedPhotoUrl_IsExplainedUnderTheFileInput_NotAsAGenericFailure()
+    {
+        var auth = new FakeAuthApi();
+        var establishments = new FakeEstablishmentApi();
+        establishments.MineResult = establishments.Saved();
+
+        // What the API answers when it refuses the photo URL already stored on the row: a field-level error with a
+        // generic title, which is all the page used to render.
+        establishments.SaveResult = new AccountOutcome<EstablishmentResponse>(
+            AccountOutcomeStatus.Invalid,
+            Message: "One or more validation errors occurred.",
+            Errors: new Dictionary<string, string[]>
+            {
+                ["ProfilePhotoUrl"] =
+                    ["Use a photo uploaded from your profile page. A business photo must be one this site stored."]
+            });
+        using var app = SignIn.App(auth, new FakeOwnerApi(), new FakeDogApi(), establishments);
+        using var browser = await SignIn.BrowserAsync(app, auth, UserRole.Establishment, "cafe@example.test");
+
+        var response = await BrowserForms.SubmitAsync(
+            browser,
+            "/profile",
+            "save-establishment",
+            new Dictionary<string, string>
+            {
+                ["Name"] = "Barking Lot Café",
+                ["PetPolicy"] = "Dogs welcome on the terrace."
+            });
+
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        // The form has no URL field to put this on any more (the photo is a file input), so it has to appear on the
+        // photo field itself — otherwise the visitor sees only the generic sentence and cannot tell what to change.
+        Assert.Contains("id=\"business-photo-error\"", html, StringComparison.Ordinal);
+        Assert.Contains(
+            "Use a photo uploaded from your profile page.",
+            html,
+            StringComparison.Ordinal);
+
+        // And the input says it is described by it, so a screen reader reads the reason with the control.
+        Assert.Contains(
+            "aria-describedby=\"business-photo-hint business-photo-error\"",
+            html,
+            StringComparison.Ordinal);
+
+        // A field the message is not about keeps its own quiet.
+        Assert.DoesNotContain("id=\"business-policy-error\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnOwnerAccount_IsNeverAskedForABusinessProfile()
+
     {
         var auth = new FakeAuthApi();
         var establishments = new FakeEstablishmentApi();
