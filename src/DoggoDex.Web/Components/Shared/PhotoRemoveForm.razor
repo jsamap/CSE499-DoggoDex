@@ -1,0 +1,34 @@
+@* Taking the photo away. A form of its own, rendered beside the editor's save form rather than inside it: a form
+   inside a form is not HTML, and one submission must not both save the details and delete the photo. Rendered only
+   when there is a photo to remove. *@
+<EditForm Model="removeModel" OnSubmit="Submit" FormName="@FormName"
+          class="flex flex-wrap items-center gap-4">
+    <button type="submit"
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-gray-900 bg-white px-5 font-semibold text-gray-900 hover:bg-gray-100">
+        Remove photo
+    </button>
+    <p class="text-sm text-gray-600">The photo is deleted, and the profile shows a placeholder instead.</p>
+</EditForm>
+
+@if (Message is { Length: > 0 } message)
+{
+    <p role="alert" class="mt-2 text-sm font-semibold text-red-700">@message</p>
+}
+
+@code {
+    private readonly object removeModel = new();
+
+    /// <summary>
+    /// The form's name. It reaches the framework's hidden <c>_handler</c> field, which is how the framework routes
+    /// this post to <see cref="Submit"/> rather than to the details form's handler.
+    /// </summary>
+    [Parameter, EditorRequired] public string FormName { get; set; } = "";
+
+    /// <summary>Removes the photo. The page calls the API and comes back with <see cref="Message"/>.</summary>
+    [Parameter] public EventCallback OnRemove { get; set; }
+
+    /// <summary>Why the last attempt failed, already worded for a person.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    private Task Submit() => OnRemove.InvokeAsync();
+}

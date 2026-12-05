@@ -60,8 +60,7 @@ public class DogEditorTests
             {
                 ["Name"] = "Sky",
                 ["Breed"] = "Labrador",
-                ["Age"] = "4",
-                ["ProfilePhotoUrl"] = ""
+                ["Age"] = "4"
             });
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);

@@ -2,6 +2,7 @@
 @using DoggoDex.Shared.Profiles
 @inject IOwnerApi OwnerApi
 @inject IEstablishmentApi EstablishmentApi
+@inject IPhotoApi PhotoApi
 @inject NavigationManager Navigation
 @inject IHttpContextAccessor HttpContextAccessor
 
@@ -93,18 +94,35 @@ else if (email is not null)
                             @foreach (var dog in saved.Dogs)
                             {
                                 <li class="flex flex-wrap items-center justify-between gap-3 py-3">
-                                    <div class="min-w-0">
-                                        @* A real 44px target, not a 20px word: this is where a phone taps to see the dog. *@
-                                        @if (!string.IsNullOrWhiteSpace(dog.Slug))
+                                    <div class="flex min-w-0 items-center gap-3">
+                                        @* The dog's photo, at the size a list can afford. Empty alt on purpose: the
+                                           name is the next thing in the row, so describing the picture again would
+                                           only repeat it. *@
+                                        @if (!string.IsNullOrWhiteSpace(dog.ProfilePhotoUrl))
                                         {
-                                            <a href="@PublicPath(dog.Slug)"
-                                               class="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">@dog.Name</a>
+                                            <img src="@dog.ProfilePhotoUrl" alt="" width="48" height="48"
+                                                 loading="lazy" decoding="async"
+                                                 class="h-12 w-12 shrink-0 rounded-lg object-cover" />
                                         }
                                         else
                                         {
-                                            <span class="inline-flex min-h-11 items-center font-semibold text-gray-900">@dog.Name</span>
+                                            <span aria-hidden="true"
+                                                  class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-lg font-bold text-brand-700">@InitialOf(dog.Name)</span>
                                         }
-                                        <p class="text-sm text-gray-600">@DogSubtitle(dog)</p>
+
+                                        <div class="min-w-0">
+                                            @* A real 44px target, not a 20px word: this is where a phone taps to see the dog. *@
+                                            @if (!string.IsNullOrWhiteSpace(dog.Slug))
+                                            {
+                                                <a href="@PublicPath(dog.Slug)"
+                                                   class="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">@dog.Name</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="inline-flex min-h-11 items-center font-semibold text-gray-900">@dog.Name</span>
+                                            }
+                                            <p class="text-sm text-gray-600">@DogSubtitle(dog)</p>
+                                        </div>
                                     </div>
                                     <AppLink Href="@($"/profile/dogs/{dog.Id}")" Variant="secondary">Edit</AppLink>
                                 </li>
@@ -134,7 +152,10 @@ else if (email is not null)
                     </p>
                 }
 
-                <EditForm Model="draft" OnValidSubmit="SaveAsync" FormName="save-owner" class="mt-3">
+                @* enctype is what makes the photo input mean anything: without it a browser posts the file's name
+                   and nothing else. *@
+                <EditForm Model="draft" OnValidSubmit="SaveAsync" FormName="save-owner" class="mt-3"
+                          enctype="multipart/form-data">
                     <Card>
                         <div class="flex flex-col gap-4">
                             <label for="owner-name" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
@@ -162,18 +183,12 @@ else if (email is not null)
                                 <p id="owner-bio-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@bioError</p>
                             }
 
-                            <label for="owner-photo" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
-                                Photo URL (optional)
-                                <input id="owner-photo" name="ProfilePhotoUrl" type="url" value="@draft.ProfilePhotoUrl"
-                                       maxlength="400" placeholder="https://…"
-                                       aria-invalid="@(HasError("ProfilePhotoUrl") ? "true" : null)"
-                                       aria-describedby="@(HasError("ProfilePhotoUrl") ? "owner-photo-error" : null)"
-                                       class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
-                            </label>
-                            @if (ErrorFor("ProfilePhotoUrl") is { Length: > 0 } photoError)
-                            {
-                                <p id="owner-photo-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
-                            }
+                            @* The photo is a file now, not a URL: the input posts in the same submission as the
+                               details, and the page stores and attaches it after they are saved. A saved photo
+                               whose attach failed says so under the field, without losing what was typed. *@
+                            <PhotoField Label="Your photo" Id="owner-photo" CurrentUrl="@draft.ProfilePhotoUrl"
+                                        AltText="@(PhotoAlt(draft.Name, "Your current profile photo"))"
+                                        Message="@photoMessage" />
                         </div>
 
                         @if (saveResult is { IsSuccess: false, Message: { Length: > 0 } message })
@@ -191,6 +206,16 @@ else if (email is not null)
                         </div>
                     </Card>
                 </EditForm>
+
+                @if (!string.IsNullOrWhiteSpace(draft.ProfilePhotoUrl))
+                {
+                    @* Outside the form above on purpose: it is a submission of its own, so removing the photo can
+                       never also save the details (and the other way round). *@
+                    <div class="mt-4">
+                        <PhotoRemoveForm FormName="remove-owner-photo" OnRemove="RemoveOwnerPhotoAsync"
+                                         Message="@photoRemoveMessage" />
+                    </div>
+                }
             </section>
         }
         else
@@ -271,7 +296,7 @@ else if (email is not null)
                    InputText components: the page is rendered statically, so nothing here can hold state between
                    requests — the values come back from the posted form (ReadPostedEstablishmentAsync). *@
                 <EditForm Model="establishmentDraft" OnValidSubmit="SaveEstablishmentAsync"
-                          FormName="save-establishment" class="mt-3">
+                          FormName="save-establishment" class="mt-3" enctype="multipart/form-data">
                     <Card>
                         <div class="flex flex-col gap-4">
                             <label for="business-name" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
@@ -322,20 +347,10 @@ else if (email is not null)
                                 <p id="business-perks-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@perksError</p>
                             }
 
-                            <label for="business-photo" class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900">
-                                Photo URL (optional)
-                                <input id="business-photo" name="ProfilePhotoUrl" type="url"
-                                       value="@establishmentDraft.ProfilePhotoUrl" maxlength="500"
-                                       placeholder="https://…"
-                                       aria-invalid="@(EstablishmentHasError("ProfilePhotoUrl") ? "true" : null)"
-                                       aria-describedby="business-photo-hint@(EstablishmentHasError("ProfilePhotoUrl") ? " business-photo-error" : "")"
-                                       class="min-h-11 rounded-lg border-2 border-gray-400 bg-white px-3 text-base font-normal" />
-                                <span id="business-photo-hint" class="text-sm font-normal text-gray-600">Up to 500 characters.</span>
-                            </label>
-                            @if (EstablishmentErrorFor("ProfilePhotoUrl") is { Length: > 0 } photoError)
-                            {
-                                <p id="business-photo-error" role="alert" class="-mt-2 text-sm font-semibold text-red-700">@photoError</p>
-                            }
+                            <PhotoField Label="Your business photo" Id="business-photo"
+                                        CurrentUrl="@establishmentDraft.ProfilePhotoUrl"
+                                        AltText="@(PhotoAlt(establishmentDraft.Name, "Your current business photo"))"
+                                        Message="@photoMessage" />
                         </div>
 
                         @if (establishmentSave is { IsSuccess: false, Message: { Length: > 0 } saveMessage })
@@ -355,6 +370,15 @@ else if (email is not null)
                         </div>
                     </Card>
                 </EditForm>
+
+                @if (!string.IsNullOrWhiteSpace(establishmentDraft.ProfilePhotoUrl))
+                {
+                    <div class="mt-4">
+                        <PhotoRemoveForm FormName="remove-establishment-photo"
+                                         OnRemove="RemoveEstablishmentPhotoAsync"
+                                         Message="@photoRemoveMessage" />
+                    </div>
+                }
             </section>
         }
         else
@@ -416,6 +440,15 @@ else if (email is not null)
     private bool leaving;
     private bool establishmentLoading;
     private bool postedEstablishment;
+
+    /// <summary>The file this request carried, if any — uploaded once the details it belongs to are saved.</summary>
+    private IFormFile? postedPhoto;
+
+    /// <summary>Why the photo on the details form was not kept. Worded already; shown under the file input.</summary>
+    private string? photoMessage;
+
+    /// <summary>Why the photo could not be removed. Shown beside the remove button.</summary>
+    private string? photoRemoveMessage;
 
     private string SignInUrl => "/login?returnUrl=%2Fprofile&reason=required";
 
@@ -495,6 +528,10 @@ else if (email is not null)
     /// Fills <see cref="draft"/> from this request's form body. Read by hand because the site renders
     /// statically: there is no circuit to bind a model through (see Components/Pages/Login.razor).
     /// </summary>
+    /// <remarks>
+    /// Only the details form posts the fields: "remove the photo" posts to this component too, and reading the
+    /// details out of that body would blank the form it is supposed to leave alone.
+    /// </remarks>
     private async Task ReadPostedDetailsAsync()
     {
         var request = HttpContextAccessor.HttpContext?.Request;
@@ -509,9 +546,17 @@ else if (email is not null)
         // check.
         var form = await request.ReadFormAsync();
 
+        if (!PhotoForm.CarriesDetails(form))
+        {
+            return;
+        }
+
         draft.Name = form["Name"].ToString().Trim();
         draft.Bio = Trimmed(form["Bio"]);
-        draft.ProfilePhotoUrl = Trimmed(form["ProfilePhotoUrl"]);
+        postedPhoto = PhotoForm.ChosenFile(form);
+
+        // ProfilePhotoUrl is deliberately not read: it is a stored photo now, and the value the field shows comes
+        // from what the API already has (see OnInitializedAsync), so saving the details cannot clear the photo.
     }
 
     private static string? Trimmed(Microsoft.Extensions.Primitives.StringValues values)
@@ -545,6 +590,11 @@ else if (email is not null)
                 ? await OwnerApi.UpdateAsync(draft)
                 : await OwnerApi.CreateAsync(draft);
 
+            if (saveResult.IsSuccess && !await KeepOwnerPhotoAsync())
+            {
+                return;
+            }
+
             if (saveResult.IsSuccess)
             {
                 // Post/redirect/get, so a reload does not re-post the form.
@@ -565,6 +615,93 @@ else if (email is not null)
 
     /// <summary><c>aria-invalid</c> is emitted only when the field actually has a message.</summary>
     private bool HasError(string field) => ErrorFor(field).Length > 0;
+
+    // ---------------------------------------------------------------------------------------------------
+    // Photos. A save is two calls, in this order: the details, then the file — because a photo is attached to
+    // the profile that was just saved, and the first visit has no profile to attach it to yet.
+    // ---------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Stores and attaches the photo this request carried, then says whether the page may redirect.
+    /// </summary>
+    /// <remarks>
+    /// Answers <c>true</c> when there was no photo or the photo went through. A refusal leaves the visitor on the
+    /// page with their details intact and one sentence under the file input, because sending them to a fresh GET
+    /// would look as if the whole save had failed.
+    /// </remarks>
+    private Task<bool> KeepOwnerPhotoAsync() =>
+        KeepPhotoAsync(file => PhotoApi.AttachToOwnerAsync(file), "Your details were saved, but the photo was not. ");
+
+    private Task<bool> KeepEstablishmentPhotoAsync() =>
+        KeepPhotoAsync(
+            file => PhotoApi.AttachToEstablishmentAsync(file),
+            "Your business profile was saved, but the photo was not. ");
+
+    private async Task<bool> KeepPhotoAsync(Func<Guid, Task<PhotoOutcome>> attach, string savedBut)
+    {
+        photoMessage = null;
+
+        try
+        {
+            var outcome = await PhotoUploads.UploadAndAttachAsync(PhotoApi, postedPhoto, attach);
+
+            if (outcome is not { IsSuccess: false })
+            {
+                return true;
+            }
+
+            photoMessage = savedBut + PhotoUploads.MessageFor(outcome);
+        }
+        catch (HttpRequestException)
+        {
+            photoMessage = savedBut + "The photo service is unreachable right now.";
+        }
+        catch (TaskCanceledException)
+        {
+            photoMessage = savedBut + "The photo service took too long to answer.";
+        }
+
+        return false;
+    }
+
+    /// <summary>Takes the photo off this owner's profile, bytes and all, and reloads the page.</summary>
+    private Task RemoveOwnerPhotoAsync() => RemovePhotoAsync(() => PhotoApi.RemoveFromOwnerAsync());
+
+    /// <summary>The same for the business page.</summary>
+    private Task RemoveEstablishmentPhotoAsync() =>
+        RemovePhotoAsync(() => PhotoApi.RemoveFromEstablishmentAsync());
+
+    private async Task RemovePhotoAsync(Func<Task<PhotoOutcome>> remove)
+    {
+        photoRemoveMessage = null;
+
+        try
+        {
+            var outcome = await remove();
+
+            if (outcome.IsSuccess)
+            {
+                // Post/redirect/get: the GET that follows is what shows the profile without its photo.
+                leaving = AuthRedirect.Try(HttpContextAccessor.HttpContext, "/profile");
+
+                return;
+            }
+
+            photoRemoveMessage = PhotoUploads.MessageFor(outcome);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            photoRemoveMessage = UnreachableMessage(exception);
+        }
+    }
+
+    /// <summary>Alt text for a photo field: the subject when its name is known, and a plain description when not.</summary>
+    private static string PhotoAlt(string? name, string fallback) =>
+        string.IsNullOrWhiteSpace(name) ? fallback : $"Photo of {name}";
+
+    /// <summary>The letter in a dog's placeholder square, the same way the search cards do it.</summary>
+    private static string InitialOf(string? name) =>
+        string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
 
     /// <summary>The same, for the business form, whose outcome is <c>establishmentSave</c>.</summary>
     private bool EstablishmentHasError(string field) =>
@@ -613,17 +750,26 @@ else if (email is not null)
         }
 
         // The form shows what the API already has — unless the visitor just typed something, because a rejected
-        // save must not lose their input.
-        if (!postedEstablishment && establishment is { Status: AccountOutcomeStatus.Saved, Value: { } existing })
+        // save must not lose their input. The photo is never typed: it comes back from the API either way, so a
+        // details save (which posts no URL) keeps the photo rather than clearing it.
+        if (establishment is { Status: AccountOutcomeStatus.Saved, Value: { } existing })
         {
-            establishmentDraft.Name = existing.Name;
-            establishmentDraft.PetPolicy = existing.PetPolicy;
-            establishmentDraft.PerksDescription = existing.PerksDescription;
             establishmentDraft.ProfilePhotoUrl = existing.ProfilePhotoUrl;
+
+            if (!postedEstablishment)
+            {
+                establishmentDraft.Name = existing.Name;
+                establishmentDraft.PetPolicy = existing.PetPolicy;
+                establishmentDraft.PerksDescription = existing.PerksDescription;
+            }
         }
     }
 
     /// <summary>Fills <see cref="establishmentDraft"/> from this request's business form body.</summary>
+    /// <remarks>
+    /// Gated on the body carrying the details, like the owner half: "remove the photo" posts to this page too, and
+    /// blanking the fields out of that body would lose whatever the visitor had typed.
+    /// </remarks>
     private async Task ReadPostedEstablishmentAsync()
     {
         var request = HttpContextAccessor.HttpContext?.Request;
@@ -635,12 +781,17 @@ else if (email is not null)
 
         var form = await request.ReadFormAsync();
 
+        if (!PhotoForm.CarriesDetails(form))
+        {
+            return;
+        }
+
         postedEstablishment = true;
 
         establishmentDraft.Name = form["Name"].ToString().Trim();
         establishmentDraft.PetPolicy = Trimmed(form["PetPolicy"]);
         establishmentDraft.PerksDescription = Trimmed(form["PerksDescription"]);
-        establishmentDraft.ProfilePhotoUrl = Trimmed(form["ProfilePhotoUrl"]);
+        postedPhoto = PhotoForm.ChosenFile(form);
     }
 
     private async Task SaveEstablishmentAsync()
@@ -664,6 +815,11 @@ else if (email is not null)
                 ? await EstablishmentApi.UpdateAsync(establishmentDraft)
                 : await EstablishmentApi.CreateAsync(establishmentDraft);
 
+            if (establishmentSave.IsSuccess && !await KeepEstablishmentPhotoAsync())
+            {
+                return;
+            }
+
             if (establishmentSave.IsSuccess)
             {
                 // Post/redirect/get, so a reload does not re-post the form.
@@ -680,8 +836,9 @@ else if (email is not null)
 
     /// <summary>
     /// The limits the API puts on <see cref="EstablishmentUpsertRequest"/> — Name required and at most 150,
-    /// PetPolicy 500, PerksDescription 1000, ProfilePhotoUrl 500 — checked once, here, under the API's own field
-    /// names so a message lands on the field the API would have rejected.
+    /// PetPolicy 500, PerksDescription 1000 — checked once, here, under the API's own field names so a message
+    /// lands on the field the API would have rejected. The photo is a stored file now, so it has no length of its
+    /// own to check.
     /// </summary>
     private AccountOutcome<EstablishmentResponse>? EstablishmentProblem()
     {
@@ -704,11 +861,6 @@ else if (email is not null)
         if (establishmentDraft.PerksDescription is { Length: > 1000 })
         {
             errors["PerksDescription"] = ["Keep the perks to 1000 characters or fewer."];
-        }
-
-        if (establishmentDraft.ProfilePhotoUrl is { Length: > 500 })
-        {
-            errors["ProfilePhotoUrl"] = ["Keep the photo URL to 500 characters or fewer."];
         }
 
         return errors.Count == 0

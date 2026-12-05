@@ -28,9 +28,9 @@
   <text class="t" x="44" y="306">Perks for well-reviewed dogs (1000)</text>
   <rect class="i" x="44" y="314" width="420" height="46" rx="4"/>
 
-  <text class="t" x="44" y="386">Photo URL</text>
+  <text class="t" x="44" y="386">Photo (file)</text>
   <rect class="i" x="44" y="394" width="340" height="32" rx="4"/>
-  <text class="s" x="44" y="442">Must be blank or this API's /api/photos/{guid} — the API rejects any other host with a field error.</text>
+  <text class="s" x="44" y="442">Uploaded with the form; the API stores it as this API's own /api/photos/{guid}.</text>
 
   <rect class="e" x="44" y="450" width="340" height="24" rx="4"/>
   <text class="s" x="52" y="466">Field error line</text>
@@ -54,7 +54,7 @@
   <rect class="i" x="692" y="226" width="250" height="46" rx="4"/>
   <text class="t" x="692" y="296">Perks</text>
   <rect class="i" x="692" y="304" width="250" height="46" rx="4"/>
-  <text class="t" x="692" y="374">Photo URL</text>
+  <text class="t" x="692" y="374">Photo (file)</text>
   <rect class="i" x="692" y="382" width="250" height="34" rx="4"/>
   <rect class="e" x="692" y="424" width="250" height="24" rx="4"/>
   <text class="s" x="700" y="440">Field error line</text>
