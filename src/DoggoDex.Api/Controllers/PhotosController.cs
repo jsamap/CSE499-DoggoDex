@@ -150,6 +150,9 @@ public class PhotosController(
         Response.Headers.ETag = etag;
         Response.Headers.CacheControl = "public, max-age=86400";
         Response.Headers["X-Content-Type-Options"] = "nosniff";
+        // SecurityHeaders defaults the API to same-site, which blocks <img src> on Render because
+        // doggodex-web.onrender.com and doggodex-api.onrender.com are cross-site under the onrender.com PSL.
+        Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
 
         if (Matches(Request.Headers.IfNoneMatch.ToString(), etag))
         {
