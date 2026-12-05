@@ -114,8 +114,9 @@ An upload is treated as hostile until proven otherwise.
   stored bytes are identical to the same picture without it.
 - **How it is served:** `GET api/photos/{id}` is anonymous, because a browser loading `<img>` sends no bearer
   token and these are public profile photos. The response carries the stored content type,
-  `X-Content-Type-Options: nosniff` (so a browser cannot reinterpret the bytes), a strong `ETag` with `304`
-  support, and `Cache-Control: public, max-age=86400`. Ids are random GUIDs; there is no listing endpoint, so a
+  `X-Content-Type-Options: nosniff` (so a browser cannot reinterpret the bytes), `Cross-Origin-Resource-Policy: cross-origin`
+  (because `doggodex-web.onrender.com` and `doggodex-api.onrender.com` are cross-site under the `onrender.com`
+  public suffix), a strong `ETag` with `304` support, and `Cache-Control: public, max-age=86400`. Ids are random GUIDs; there is no listing endpoint, so a
   photo cannot be found without its URL, and the URL is printed on a public profile by design.
 - **Who may change one:** only the account that uploaded it, only onto its own profile, its own dogs, or its own
   business page — role and ownership are both checked, and another account's photo is `403` however it is
@@ -166,7 +167,7 @@ logs a warning instead of redirecting — which is the correct behaviour behind 
 | `Referrer-Policy` | `no-referrer` | `strict-origin-when-cross-origin` | The API has no outbound links; the web app shares profile links, so a cross-origin navigation may reveal the origin but never the path or query. |
 | `X-Frame-Options` | `DENY` | `DENY` | Nothing here is designed to be embedded. |
 | `Permissions-Policy` | camera, microphone, geolocation, payment, usb, sensors off | same | The app uses none of them; saying so is cheaper than noticing later. |
-| `Cross-Origin-Resource-Policy` | `same-site` | — | The API serves no resource a third-party page should embed. |
+| `Cross-Origin-Resource-Policy` | `same-site` (`cross-origin` on `GET api/photos/{id}`) | — | Blocks third-party embedding of API endpoints while allowing public profile photos to render on `doggodex-web.onrender.com` across the `onrender.com` public suffix. |
 | `Content-Security-Policy-Report-Only` | — | see below | Never enforced. |
 | `Content-Security-Policy` | — | none of ours | .NET 10's Blazor adds its own narrow `frame-ancestors 'self'` for enhanced navigation. It carries none of our directives, and a test asserts the enforcing header never does. |
 

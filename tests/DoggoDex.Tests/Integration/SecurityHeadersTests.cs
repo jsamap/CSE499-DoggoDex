@@ -21,6 +21,7 @@ public class SecurityHeadersTests(ApiFactory factory)
         Assert.Equal("nosniff", Header(response, "X-Content-Type-Options"));
         Assert.Equal("no-referrer", Header(response, "Referrer-Policy"));
         Assert.Equal("DENY", Header(response, "X-Frame-Options"));
+        Assert.Equal("same-site", Header(response, "Cross-Origin-Resource-Policy"));
         Assert.Contains("camera=()", Header(response, "Permissions-Policy"));
         Assert.DoesNotContain("geolocation=*", Header(response, "Permissions-Policy"));
     }

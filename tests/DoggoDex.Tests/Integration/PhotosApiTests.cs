@@ -41,6 +41,7 @@ public class PhotosApiTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("image/jpeg", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("cross-origin", response.Headers.GetValues("Cross-Origin-Resource-Policy").Single());
         Assert.Equal("public, max-age=86400", response.Headers.CacheControl?.ToString());
         Assert.NotNull(response.Headers.ETag);
 
@@ -67,6 +68,7 @@ public class PhotosApiTests(ApiFactory factory)
         using var second = await anonymous.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
+        Assert.Equal("cross-origin", second.Headers.GetValues("Cross-Origin-Resource-Policy").Single());
         Assert.Empty(await second.Content.ReadAsByteArrayAsync());
     }
 
