@@ -24,7 +24,7 @@ Reputation system for dogs and owners based on ratings and reviews.
   from a separate form so removing a photo never resubmits the details.
 - **Operations** — `/health` for Render, rate limiting per IP on every endpoint (stricter on the credential
   ones), forwarded-header handling for the proxy, security headers with a report-only CSP, non-root containers,
-  migrations applied at startup, and a full xUnit suite (450 tests) in CI.
+  migrations applied at startup, and a full xUnit suite (452 tests) in CI.
 
 ## Documentation
 

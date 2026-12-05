@@ -1,10 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using DoggoDex.Api.Controllers;
+using DoggoDex.Api.Infrastructure;
+using DoggoDex.Api.Models;
 using DoggoDex.Shared.Establishments;
 using DoggoDex.Shared.Models;
 using DoggoDex.Shared.Photos;
 using DoggoDex.Shared.Profiles;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
 
 namespace DoggoDex.Tests.Integration;
 
@@ -418,6 +423,79 @@ public class PhotosApiTests(ApiFactory factory)
 
         var establishment = await client.GetFromJsonAsync<EstablishmentResponse>("/api/establishments/me");
         Assert.Equal(photo.Url, establishment!.ProfilePhotoUrl);
+    }
+
+    [Fact]
+    public async Task AnEstablishmentMaySaveItsDetails_WhileReSendingThePhotoUrlItAlreadyStored()
+    {
+        if (!ApiFactory.HasDatabase)
+        {
+            return;
+        }
+
+        var (client, _) = await factory.RegisterAsync(UserRole.Establishment);
+        var name = $"The Copper Kettle {Guid.NewGuid():N}";
+
+        using var created = await client.PostAsJsonAsync("/api/establishments", new EstablishmentUpsertRequest
+        {
+            Name = name,
+            PetPolicy = "Dogs welcome on the terrace."
+        });
+
+        created.EnsureSuccessStatusCode();
+
+        // A profile written before "a business photo must be one this site stored" landed. No endpoint can create
+        // one now, so it is set where the rule cannot reach it — the row — which is exactly how the seeded demo
+        // business got its Unsplash URL.
+        const string legacy = "https://images.unsplash.com/photo-1554118811-1e0d58224f24";
+
+        await WithEstablishmentAsync(name, row =>
+        {
+            row.ProfilePhotoUrl = legacy;
+            return Task.CompletedTask;
+        });
+
+        // What the editor posts when the visitor edits the pet policy and leaves the photo alone: the profile it
+        // loaded, photo URL and all. This used to 400 on a field the form no longer shows.
+        using var edited = await client.PutAsJsonAsync("/api/establishments/me", new EstablishmentUpsertRequest
+        {
+            Name = name,
+            PetPolicy = "Dogs welcome on the terrace, water bowls at the counter.",
+            ProfilePhotoUrl = legacy
+        });
+
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+
+        var saved = await client.GetFromJsonAsync<EstablishmentResponse>("/api/establishments/me");
+        Assert.Equal("Dogs welcome on the terrace, water bowls at the counter.", saved!.PetPolicy);
+        Assert.Equal(legacy, saved.ProfilePhotoUrl);
+
+        // The exemption is "unchanged", not "anything goes": a new foreign origin is still refused.
+        using var foreign = await client.PutAsJsonAsync("/api/establishments/me", new EstablishmentUpsertRequest
+        {
+            Name = name,
+            ProfilePhotoUrl = "https://images.example.com/swapped-in.png"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
+        Assert.Contains(
+            "ProfilePhotoUrl",
+            await foreign.Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Changes one establishment straight in the database, which is the only way to reach a state no endpoint
+    /// will create — a <c>ProfilePhotoUrl</c> from another host.
+    /// </summary>
+    private async Task WithEstablishmentAsync(string name, Func<Establishment, Task> change)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var row = await db.Establishments.SingleAsync(e => e.Name == name);
+        await change(row);
+        await db.SaveChangesAsync();
     }
 
     private static Task<HttpResponseMessage> AttachToOwnerAsync(HttpClient client, Guid photoId) =>
