@@ -35,6 +35,7 @@ Everything the code actually reads. The blueprint sets all of them except the la
 | `ConnectionStrings__DefaultConnection` | API | injected from `doggodex-db` | A `postgres://` URL is converted for Npgsql by `Infrastructure/DatabaseUrl.cs`; a normal key/value connection string is passed through unchanged. |
 | `Jwt__Key` | API | generated | Signs every token. Must be ≥32 characters or the API refuses to start — before it touches the database. Regenerating it signs everyone out. |
 | `Jwt__Issuer` / `Jwt__Audience` | API | blueprint (also in `appsettings.json`) | Must match between the API that issues and the API that validates; both services talk to one API, so leave them. |
+| `Jwt__ExpiryMinutes` / `Jwt__RefreshDays` | API | optional (15 / 7) | How long an access token lives, and how long a refresh token — and therefore a session — lives. See `docs/SECURITY.md` (DOG-9). |
 | `ApiBaseUrl` | web | **yes** | Where the web service sends every API call. Missing outside Development = startup failure. |
 | `RateLimiting__Auth__PermitLimit` / `__WindowSeconds` | API | optional (5 / 60) | Login and register budget, per client IP. |
 | `RateLimiting__Global__PermitLimit` / `__WindowSeconds` | API | optional (120 / 60) | Everything else, per client IP. |
@@ -47,6 +48,10 @@ Everything the code actually reads. The blueprint sets all of them except the la
 **No new variables are required for the Sprint 4 finish.** The two features it added keep their defaults:
 photos are served from the database, and the lockout uses 5 failures / 5 minutes.
 
+**No new variables are required for DOG-9 either.** `Jwt__ExpiryMinutes` (15) and `Jwt__RefreshDays` (7) are in
+`appsettings.json` and only need setting to change them; `RateLimiting__Refresh__PermitLimit` (30/minute) likewise.
+The `RefreshTokens` table is created by the migration below, so a deploy needs nothing added to the dashboard.
+
 ## Migrations and the new tables
 
 Both apps apply migrations at startup (`db.Database.MigrateAsync()` in `Api/Program.cs`, inside the scope that also
@@ -56,8 +61,12 @@ runs the seeder), so a deploy creates its own schema — there is no manual step
   uploader and a timestamp, plus an index on the uploader for the per-account cap.
 - `AddLoginAttempts` creates `LoginAttempts`: normalised e-mail (primary key), consecutive failures, when the lock
   ends, and when the row was last touched.
+- `AddRefreshTokens` (DOG-9) creates `RefreshTokens`: the owning user, a 32-byte SHA-256 hash of the token (never
+  the token itself), when it was issued, when it expires, when it was revoked and which row replaced it. Foreign key
+  to `Users` with a cascade, so deleting an account deletes its sessions; three indexes (unique on the hash, on
+  `ExpiresAt` for the sweep, on `UserId`).
 
-Neither migration alters or drops an existing table. `dotnet ef migrations has-pending-model-changes` is clean on
+None of the three alter or drop an existing table. `dotnet ef migrations has-pending-model-changes` is clean on
 this branch, so the snapshot and the model agree.
 
 **Photo storage budget.** Photos live in PostgreSQL because the free web service has no persistent disk: 2 MB
@@ -67,7 +76,7 @@ consume it alone. If the app ever grows past that, move to object storage: only 
 
 ## Post-deploy checks
 
-Run these against the deployed URLs; all five should match.
+Run these against the deployed URLs; every `#` comment is the answer to expect.
 
 ```bash
 API=https://doggodex-api.onrender.com
@@ -84,6 +93,8 @@ curl -s -D - -o /dev/null "$WEB/" | grep -i -e '^HTTP' -e strict-transport -e co
 curl -s -o /dev/null -w 'photo-404 %{http_code}\n' \
      "$API/api/photos/00000000-0000-0000-0000-000000000000"                       # 404, anonymous: the route exists
 curl -s -o /dev/null -w 'photo-upload-anon %{http_code}\n' -X POST "$API/api/photos" # 401: uploads need a sign-in
+curl -s -o /dev/null -w 'refresh-unknown %{http_code}\n' -X POST "$API/api/auth/refresh" \
+     -H 'Content-Type: application/json' -d '{"refreshToken":"not-a-real-token"}'           # 401 (DOG-9)
 ```
 
 The last line only shows `Strict-Transport-Security` over https, which is the point of running it against

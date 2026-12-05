@@ -20,6 +20,7 @@ says so.
 | Container users | Both images ran as root. | Both create `doggodex` (uid/gid 10001) with a writable home and `USER doggodex` before the entry point. `$PORT` handling and the 8080 default are unchanged. | `Dockerfile.api`, `Dockerfile.web` |
 | CI triggers | `pull_request: branches: [main]` — a PR whose *base* was not main got no checks at all. | Any pull request; `workflow_dispatch` added; a warn-only dependency audit step. | `.github/workflows/ci.yml` |
 | Account lockout | Nothing beyond the 5/minute limiter: an attacker could keep guessing slowly, forever. | Five consecutive failures lock the normalised e-mail for five minutes (`429` + `Retry-After`), identically for addresses with no account; a success clears the counter; idle rows are swept after a day. | `src/DoggoDex.Api/Auth/LoginAttemptTracker.cs`, `AuthController`, `appsettings.json` (`Auth:Lockout`) |
+| Refresh tokens and revocation | Access tokens lived 60 minutes and nothing could revoke them: a stolen token was good for its full hour and a sign-out only dropped the cookie. | Access tokens live 15 minutes; `POST api/auth/refresh` rotates an opaque, single-use refresh token (7 days) and `POST api/auth/logout` revokes it. Only a SHA-256 hash is stored. The web app renews a session before its page renders, so a session lasts as long as it is used. | `src/DoggoDex.Api/Auth/RefreshToken.cs`, `Auth/RefreshTokenService.cs`, `AuthController`, `src/DoggoDex.Web/Auth/TokenRefreshMiddleware.cs`, `Auth/RefreshCoordinator.cs` |
 | Photo uploads | No upload existed. | Type decided by magic bytes (JPEG/PNG only), 2 MB limit enforced twice, 10 photos per account, EXIF/XMP/text metadata stripped before storage, bytes in PostgreSQL, anonymous `GET` with `nosniff` + ETag, attach/remove ownership-checked. Business photo URLs limited to this API's own origin (an update may re-send the value already stored, so a profile written before the rule stays editable). | `src/DoggoDex.Api/Photos/*`, `Controllers/PhotosController.cs`, `EstablishmentsController` |
 | Photo uploads from the web | The three editors took a free-text "Photo URL", so a page could point a profile at any origin. | Multipart file input on each save form; the browser posts the bytes to this web app, which uploads them through `IPhotoApi` (antiforgery-protected endpoint, no token in the page) and attaches the returned id. Nothing typed by a user reaches `ProfilePhotoUrl` any more; removal is a separate form. | `src/DoggoDex.Web/Photos/*`, `Api/{IPhotoApi,HttpPhotoApi,MockPhotoApi}.cs`, `Components/Shared/{PhotoField,PhotoRemoveForm}.razor` |
 
@@ -37,6 +38,9 @@ says so.
 | Account lockout, live | Five wrong passwords → `401` ×5, then `429` with `Retry-After: 300` for the right password, and the same from an address with no account |
 | Photo metadata stripping, live | A real 771-byte JPEG with a GPS EXIF block uploaded; the stored copy is 633 bytes, byte-identical to the same picture without EXIF, and ImageMagick reads it as a valid 4x4 JPEG. `If-None-Match` answers `304`. |
 | Photo upload from the web UI, live | Real stack (API on :5020, web on :5080, `postgres:16`): the owner, dog and business forms render `enctype="multipart/form-data"` with a single `Photo` file input and no `Photo URL` textbox; posting the owner form stored the details, uploaded the file and attached it (`alt="Photo of …"` rendered, `IMG` served `200 image/jpeg` with `nosniff` and an `ETag`); a text file sent in the same field answered `200` with "Your details were saved, but the photo was not" and uploaded nothing; the separate remove form deleted the photo and the URL then answered `404`. |
+| Refresh and revocation, live (`Jwt:ExpiryMinutes=1`) | A 60-second access token answered `200`, then `401` after 130 seconds; `POST api/auth/refresh` returned a new pair; the spent token answered `401` with the generic message while its successor still worked; `POST api/auth/logout` answered `204` twice and the token was then refused. The table held six rows, all revoked, each hash 32 bytes. |
+| Session renewal in the browser, live | Signed in through the web form, left the tab alone past the access token's life, then loaded `/search` again: `200`, still signed in, and the response carried a re-issued cookie — the session outlived the token. After `POST /logout`, `/profile` answered `302` to `/login?returnUrl=…`, and the account's live refresh-token rows went from 1 to **0**. |
+| Layout after renewal, live | Headless Chrome at 375 px and 1024 px on the renewed session: 5 profiles rendered, no "session expired" text, `scrollWidth == clientWidth` at both widths (no horizontal overflow). |
 
 Not verified: Render's own proxy behaviour. The forwarded-header and https-redirect ordering is the documented
 arrangement for a TLS-terminating proxy, but this branch was never deployed, so it is reasoning plus a local
@@ -220,16 +224,78 @@ broken and outside `img-src`; see `docs/DEPLOYMENT.md`.
   `OwnershipTests` pins the cross-account ones — a second owner cannot edit or delete someone else's dog, an
   owner only ever updates its own profile, a second business can only reach its own establishment, and only a
   review's author can change it.
-- Tokens are HS256, 60 minutes, signed with `Jwt:Key` (at least 32 bytes, validated at startup by
+- Tokens are HS256, 15 minutes, signed with `Jwt:Key` (at least 32 bytes, validated at startup by
   `ValidateOnStart`, so a short key stops the app before it serves a request). Only HS256 is accepted.
 - The web app keeps the JWT inside an HttpOnly, `SameSite=Strict`, `Secure`-outside-Development cookie
   (`Auth/AuthCookie.cs`). Nothing writes the token to `localStorage`, a URL, or a page.
 - `POST api/auth/login` returns one message and one status for "no such email" and "wrong password", so the
   endpoint cannot be used to enumerate accounts.
 
-**Accepted risk:** there is no refresh token, no revocation list and no server-side logout. A stolen token is
-valid until it expires. Closing it means a token store, or short tokens plus a refresh endpoint — a backend
-feature, not a hardening tweak.
+**Now revocable:** a session is an access token (15 minutes) plus a single-use refresh token (7 days), and
+signing out revokes that refresh token at the API rather than only dropping the cookie. See "Refresh tokens and
+revocation (DOG-9)" below for the design and for what is still accepted.
+
+## Refresh tokens and revocation (DOG-9)
+
+A JWT cannot be withdrawn, so the only way to shorten the damage a stolen token does is to make it short and give
+the client a second, revocable credential to renew it with.
+
+- **Access token:** 15 minutes (`Jwt:ExpiryMinutes`). Small enough that a leaked one is a nuisance rather than a
+  session, long enough that the web app is not renewing on every click.
+- **Refresh token:** an opaque **256-bit** value from `RandomNumberGenerator`, base64url, 7 days
+  (`Jwt:RefreshDays`). It carries no claims, so there is nothing in it to read or to forge — the API only ever
+  looks up its hash. **Only the SHA-256 digest is stored** (`RefreshTokens.TokenHash`, 32 bytes, unique index), so
+  a database dump, a backup or a log that should not carry it cannot be replayed as a session. No salt or keyed
+  hash is used: the input space is 2^256, so there is nothing to brute-force.
+- **Rotation on every use:** `POST api/auth/refresh` revokes the presented row and issues a new one, linked
+  through `ReplacedById`. A refreshed access token is the same kind of token as a signed-in one (same issuer,
+  audience, algorithm and lifetime), so nothing downstream has to special-case it.
+- **One winner under concurrency:** the revocation is a single conditional
+  `UPDATE … SET RevokedAt = … WHERE Id = … AND RevokedAt IS NULL` inside a transaction. Two simultaneous refreshes
+  of one token cannot both succeed — PostgreSQL locks the row, the second statement re-evaluates its predicate
+  after the first commits, matches nothing, and that caller is refused. No duplicate token, no exception, no lost
+  update. A test fires six at once and asserts exactly one `200` and one live successor.
+- **Indistinguishable refusals:** unknown, expired, revoked and already-rotated tokens all answer `401` with the
+  same `ProblemDetails` — byte for byte, which a test compares. A caller learns that the session is over, not why.
+- **Sign-out:** `POST api/auth/logout` revokes the token and answers `204` even when the token was already revoked
+  or never existed. It is not an oracle, and a retried sign-out is harmless. The web app calls it best effort and
+  always clears the cookie locally, so a browser can sign out while the API is unreachable.
+- **Cleanup:** expired rows are deleted during the next sign-in or rotation rather than by a job — the same trade
+  as the lockout rows.
+- **Rate limiting:** `RateLimiting:Refresh` (30/minute per address), deliberately looser than the credential
+  endpoints. There is nothing to guess here, and one campus address with several browsers renewing a session is
+  ordinary traffic; five would sign people out. The credential budget stays at 5.
+
+**The web half.** `Auth/TokenRefreshMiddleware` runs after authentication and before anything renders. When the
+ticket's access token is expired, or within 60 seconds of it, it exchanges the refresh token, re-issues the cookie
+with the new claims, and lets the request continue with the new identity — so the page the visitor asked for is
+served by a request that already holds a working token. It never runs for `/login`, `/register`, `/logout` or a
+static asset, and it is entirely server-side: no JavaScript is involved, so the pages stay static and work with
+scripting off. `Auth/RefreshCoordinator` makes sure one session renews **once**: concurrent requests share a
+single call (and its result, for 30 seconds), because rotation would otherwise make every loser's token invalid
+and sign a working session out mid-page. When renewal fails the cookie is cleared and the browser goes to
+`/login?returnUrl=…&reason=expired` — the same place and the same words an API `401` produces. The cookie's
+lifetime now follows the refresh token, not the access token: a session ends when it can no longer be renewed.
+
+**Accepted risks, and why they were taken:**
+
+- **A replayed refresh token does not kill the family.** Refusing the reuse is enough for the common case: whoever
+  rotates second is refused, so a thief and the real user cannot both keep a session — one of the two ends up
+  signed out. Revoking every descendant as well would let anyone holding a superseded copy end the real user's
+  session at will, which is a denial of service that is easy to trigger and hard to recover from. Closing it
+  properly needs reuse detection with a grace window and a "you were signed out because the session was reused"
+  message — a feature, not a hardening tweak.
+- **The 30-second reuse window is a window of trust.** A request that left the browser before the new cookie
+  landed is still carrying the old token; it is answered with the *same* new pair rather than refused. Both
+  responses belong to one browser, so the same cookie value arrives twice. Outside that window the old token is
+  spent, and a stale cookie is signed out with the usual message.
+- **Nothing is revoked on a password change**, because there is no password-change endpoint. If one is added it
+  must revoke that user's refresh tokens.
+- **A stolen refresh token is a session** for up to seven days, minus whatever the owner notices. There is no
+  device list, no "sign out everywhere" and no notification; the mitigations are rotation (whoever uses a stolen
+  token first consumes it) and the fact that only a hash is ever at rest.
+- **Sessions still die on a deploy:** the Data Protection keys are per-instance on the free tier, so the cookie
+  cannot be decrypted after a restart even though the refresh rows survive. See "Data Protection keys" below.
 
 ## Anonymous `GET api/dogs`, and `ShareableID`
 

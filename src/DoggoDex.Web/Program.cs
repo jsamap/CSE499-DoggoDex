@@ -71,6 +71,12 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 
 // Authentication before authorization, and both before the endpoints that read the user.
 app.UseAuthentication();
+
+// DOG-9: after authentication (it needs the cookie's claims) and before anything renders, renew a session whose
+// access token has expired or is about to. It never runs for /login, /register, /logout or a static asset, and it
+// signs the visitor out with the usual message when the API refuses the refresh — no JavaScript involved.
+app.UseTokenRefresh();
+
 app.UseAuthorization();
 
 app.UseAntiforgery();
