@@ -25,6 +25,10 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<ITokenService, TokenService>();
 
+        // DOG-9: the other half of a session. Refresh tokens are opaque, stored as a SHA-256 hash, rotated on every
+        // use and revocable — which is the part a JWT cannot do.
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+
         // DOG-9: failed sign-ins are counted per normalised e-mail and the address is locked for a few minutes
         // after too many. The clock is injected so a lock expiry can be tested without sleeping; the framework
         // does not register TimeProvider itself.

@@ -75,10 +75,17 @@ public class LoginPageTests
     }
 
     [Fact]
-    public async Task AcceptedCredentials_WriteAnHttpOnlyLaxCookieThatExpiresWithTheToken()
+    public async Task AcceptedCredentials_WriteAnHttpOnlyLaxCookieThatExpiresWithTheSession()
     {
         var expiresAt = DateTimeOffset.UtcNow.AddHours(3);
-        var api = new FakeAuthApi { LoginResult = FakeAuthApi.SignedIn(expiresAt) };
+
+        // DOG-9: the cookie now ends with the refresh token, because that is the last moment the session can be
+        // renewed. It deliberately outlives the access token, which is the whole point of the change.
+        var refreshExpiresAt = DateTimeOffset.UtcNow.AddDays(7);
+        var api = new FakeAuthApi
+        {
+            LoginResult = FakeAuthApi.SignedIn(expiresAt, refreshExpiresAtUtc: refreshExpiresAt)
+        };
 
         using var app = new WebApp(services => services.AddSingleton<IAuthApi>(api));
         using var browser = app.CreateBrowser();
@@ -102,7 +109,10 @@ public class LoginPageTests
         Assert.True(cookie.HttpOnly, "The auth cookie must not be readable by script.");
         Assert.Equal(Microsoft.Net.Http.Headers.SameSiteMode.Lax, cookie.SameSite);
         Assert.NotNull(cookie.Expires);
-        Assert.Equal(expiresAt.ToUnixTimeSeconds(), cookie.Expires!.Value.ToUnixTimeSeconds());
+        Assert.Equal(refreshExpiresAt.ToUnixTimeSeconds(), cookie.Expires!.Value.ToUnixTimeSeconds());
+        Assert.True(
+            cookie.Expires!.Value > expiresAt,
+            "The session must outlive one access token, or it could never be renewed.");
 
         // The token itself never reaches the page — asserted as a JWT shape, not as the letters "eyJ". The nav's
         // antiforgery field is a long random base64 blob, and one run in a few hundred happens to contain those
@@ -153,9 +163,17 @@ public class LoginPageTests
     public async Task Registering_SignsTheNewAccountIn_WithTheRoleItChose()
     {
         var expiresAt = DateTimeOffset.UtcNow.AddHours(2);
+
+        // DOG-9: the browser cookie now ends with the refresh token, not with the access token it can renew —
+        // so the assertion below pins the cookie to an exact instant that is deliberately *not* the token's.
+        var refreshExpiresAt = DateTimeOffset.UtcNow.AddDays(7);
         var api = new FakeAuthApi
         {
-            RegisterResult = FakeAuthApi.SignedIn(expiresAt, UserRole.Community, "newcomer@example.test")
+            RegisterResult = FakeAuthApi.SignedIn(
+                expiresAt,
+                UserRole.Community,
+                "newcomer@example.test",
+                refreshExpiresAtUtc: refreshExpiresAt)
         };
 
         using var app = new WebApp(services => services.AddSingleton<IAuthApi>(api));
@@ -175,7 +193,9 @@ public class LoginPageTests
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
         Assert.Equal(UserRole.Community, Assert.Single(api.Registrations).Role);
-        Assert.Equal(expiresAt.ToUnixTimeSeconds(), AuthCookieFrom(response).Expires!.Value.ToUnixTimeSeconds());
+        Assert.Equal(
+            refreshExpiresAt.ToUnixTimeSeconds(),
+            AuthCookieFrom(response).Expires!.Value.ToUnixTimeSeconds());
     }
 
     [Fact]

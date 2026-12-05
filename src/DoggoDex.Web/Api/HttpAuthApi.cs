@@ -19,6 +19,48 @@ public sealed class HttpAuthApi(HttpClient http) : IAuthApi
     public Task<AuthOutcome> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default) =>
         PostAsync("api/auth/register", request, cancellationToken);
 
+    /// <summary>
+    /// <c>POST api/auth/refresh</c>. Anonymous at the API — the refresh token in the body is the credential — so like
+    /// sign-in this client carries no <see cref="BearerTokenHandler"/>.
+    /// </summary>
+    public async Task<AuthOutcome> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default)
+    {
+        var outcome = await PostAsync(
+                "api/auth/refresh",
+                new RefreshTokenRequest { RefreshToken = refreshToken },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // 401 on this endpoint does not mean "wrong password"; it means the session cannot be renewed. The message
+        // the visitor sees is the difference between "try again" and "sign in again".
+        return outcome.Status == AuthStatus.InvalidCredentials
+            ? new AuthOutcome(AuthStatus.SessionExpired)
+            : outcome;
+    }
+
+    /// <summary>
+    /// <c>POST api/auth/logout</c>. Never throws: a sign-out that fails at the API must still sign this browser out,
+    /// so the caller is told what happened and carries on either way.
+    /// </summary>
+    public async Task<bool> LogoutAsync(string refreshToken, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await http
+                .PostAsJsonAsync(
+                    "api/auth/logout",
+                    new RefreshTokenRequest { RefreshToken = refreshToken },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
     private async Task<AuthOutcome> PostAsync<TRequest>(
         string url,
         TRequest body,

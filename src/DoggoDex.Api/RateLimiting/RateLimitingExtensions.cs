@@ -33,6 +33,13 @@ public static class RateLimitingExtensions
     /// </summary>
     public const string UploadPolicy = "uploads";
 
+    /// <summary>
+    /// The policy for the refresh/logout endpoints (DOG-9). Looser than <see cref="AuthPolicy"/> on purpose: these
+    /// are not guessable — the token is 256 random bits — and a shared campus address with several browsers
+    /// renewing a session is ordinary traffic, not an attack. A budget of five would sign people out.
+    /// </summary>
+    public const string RefreshPolicy = "refresh";
+
     /// <summary>Where the limits live, so the docs and the JSON cannot drift apart.</summary>
     public const string SectionName = "RateLimiting";
 
@@ -56,6 +63,10 @@ public static class RateLimitingExtensions
             // Ten uploads a minute per address: enough for "that one was too big, that one was a WebP, here is the
             // right file", and few enough that a script cannot stream gigabytes into a 1 GB database.
             options.AddPolicy(UploadPolicy, Partition($"{SectionName}:Uploads", permitLimit: 10, windowSeconds: 60));
+
+            // Renewing a session: 30 a minute per address. Two browsers behind one campus NAT, each refreshing on
+            // an expired access token, must not be throttled into a sign-out — and there is nothing to guess here.
+            options.AddPolicy(RefreshPolicy, Partition($"{SectionName}:Refresh", permitLimit: 30, windowSeconds: 60));
 
             // Everything else — including the endpoints that are anonymous on purpose — shares one budget
             // per address. /health is exempt: a platform health check is not a client, and throttling it

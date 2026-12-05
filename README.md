@@ -5,7 +5,10 @@ Reputation system for dogs and owners based on ratings and reviews.
 
 - **Accounts and roles** — register as an Owner, an Establishment or a Community account; sign in with a cookie
   that holds the API's JWT server-side (never in the page). Five failed sign-ins lock an e-mail address for five
-  minutes (`429` + `Retry-After`), identically for addresses that have no account.
+  minutes (`429` + `Retry-After`), identically for addresses that have no account. Sessions renew themselves: the
+  access token lives 15 minutes and the web app exchanges a single-use refresh token for a new pair before a page
+  renders, so a session lasts while it is used (7 days idle ends it). Signing out revokes that refresh token at
+  the API — a stolen token is worth minutes, and a signed-out one is worth nothing. See `docs/SECURITY.md`.
 - **Owner profiles and dogs** — one profile per owner at `/p/{slug}`, any number of dogs, each with its own
   page, breed, age and photo.
 - **Search** — profiles by name with filters, paged, with the aggregate rating shown on each result.
@@ -21,7 +24,7 @@ Reputation system for dogs and owners based on ratings and reviews.
   from a separate form so removing a photo never resubmits the details.
 - **Operations** — `/health` for Render, rate limiting per IP on every endpoint (stricter on the credential
   ones), forwarded-header handling for the proxy, security headers with a report-only CSP, non-root containers,
-  migrations applied at startup, and a full xUnit suite (425 tests) in CI.
+  migrations applied at startup, and a full xUnit suite (450 tests) in CI.
 
 ## Documentation
 
